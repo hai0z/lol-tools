@@ -1,12 +1,14 @@
 name: LoL Friends Tracker
 
 on:
-  # Run every 5h45m so a fresh job starts before the previous one hits the
-  # 6h GitHub Actions job timeout. (GitHub cron min granularity is 5min and
-  # is not exact — actual fire may lag a few minutes; small gaps are OK.)
+  # Riot access tokens live 60 min. Run every 55 min so each job uses a
+  # fresh token pushed by the local push-tokens.mjs --watch helper.
   schedule:
-    - cron: "0 */5 * * *"
+    - cron: "*/55 * * * *"
   workflow_dispatch:
+  # Also fire whenever push-tokens.mjs updates the RIOT_ACCESS_TOKEN secret.
+  # (Requires the local helper to also send `gh workflow run tracker.yml` —
+  # we can wire this in later if cron-only proves laggy.)
 
 concurrency:
   group: tracker
@@ -28,12 +30,11 @@ jobs:
 
       - name: Run tracker
         env:
-          RIOT_SSID: ${{ secrets.RIOT_SSID }}
-          RIOT_TDID: ${{ secrets.RIOT_TDID }}
-          RIOT_CLID: ${{ secrets.RIOT_CLID }}
-          RIOT_CSID: ${{ secrets.RIOT_CSID }}
-          RIOT_SUB: ${{ secrets.RIOT_SUB }}
+          # Pre-fetched tokens pushed by local `node scripts/push-tokens.mjs --watch`.
+          # Cookies are NOT used on Actions (Riot blocks reauth from datacenter IPs).
+          RIOT_ACCESS_TOKEN: ${{ secrets.RIOT_ACCESS_TOKEN }}
+          RIOT_PAS_TOKEN: ${{ secrets.RIOT_PAS_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MAX_RUNTIME_MS: "20400000" # 5h40m — exit before 5h45m next cron fires
+          MAX_RUNTIME_MS: "3300000" # 55min — exit before token expires at 60min
         run: node src/xmpp-tracker.js

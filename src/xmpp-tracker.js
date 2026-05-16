@@ -1,14 +1,21 @@
 // Slim presence tracker — headless, no LCU dependency.
-// Designed to run on GitHub Actions / VPS where Riot Client isn't installed.
+// Two auth modes:
+//   1. Cookie mode (local PC): reauth on startup + every ~50min using cookies
+//      from RIOT_SSID + friends. Works only from a Riot-trusted IP.
+//   2. Pre-fetched token mode (GitHub Actions / IP-blocked envs): consume
+//      tokens that another process (push-tokens.mjs running on the user's PC)
+//      already obtained and pushed via `gh secret set`. No reauth happens
+//      here; when the token expires, this process exits cleanly.
 //
-// Required env:
-//   RIOT_SSID                 — Riot auth cookie (from RiotGamesPrivateSettings.yaml)
-//   TELEGRAM_BOT_TOKEN        — Telegram bot token
-//   TELEGRAM_CHAT_ID          — target chat
+// Required env (one of these auth modes):
+//   Mode 1 (cookie):  RIOT_SSID (+ RIOT_TDID, RIOT_CLID, RIOT_CSID, RIOT_SUB, RIOT_ASID, RIOT_CCID)
+//   Mode 2 (token):   RIOT_ACCESS_TOKEN, RIOT_PAS_TOKEN
 //
-// Optional env:
-//   RIOT_TDID, RIOT_CLID, RIOT_CSID, RIOT_SUB — extra cookies (rarely needed)
-//   MAX_RUNTIME_MS            — exit cleanly after this duration (default: 5h45m)
+// Always required:
+//   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+//
+// Optional:
+//   MAX_RUNTIME_MS — exit cleanly after this duration (default: 5h45m)
 //
 // Required files (committed in repo):
 //   namecache.json    — generated once on a local machine with Riot Client running
@@ -54,13 +61,34 @@ async function fetchFreshTokens(cookies, logger) {
   };
 }
 
+// Inspect an access_token JWT to figure out when it expires. Returns ms-since-epoch.
+function accessTokenExpiry(accessToken) {
+  try {
+    const payload = decodeJwtPayload(accessToken);
+    if (payload.exp) return payload.exp * 1000;
+  } catch {}
+  return null;
+}
+
 async function main() {
   const logger = console;
 
   const cookies = readCookiesFromEnv();
-  if (!cookies) {
-    logger.error("FATAL: RIOT_SSID env var is required");
+  const presetAccessToken = process.env.RIOT_ACCESS_TOKEN;
+  const presetPasToken = process.env.RIOT_PAS_TOKEN;
+  const usePresetTokens = Boolean(presetAccessToken && presetPasToken);
+
+  if (!cookies && !usePresetTokens) {
+    logger.error("FATAL: need either RIOT_SSID (cookie mode) or RIOT_ACCESS_TOKEN+RIOT_PAS_TOKEN (token mode)");
     process.exit(1);
+  }
+  if (usePresetTokens) {
+    const exp = accessTokenExpiry(presetAccessToken);
+    if (exp && exp < Date.now()) {
+      logger.error(`FATAL: RIOT_ACCESS_TOKEN already expired at ${new Date(exp).toISOString()}`);
+      process.exit(2);
+    }
+    logger.log(`[auth] using pre-fetched tokens — access expires at ${exp ? new Date(exp).toISOString() : "unknown"}`);
   }
 
   const tg = new Telegram({
@@ -135,8 +163,21 @@ async function main() {
   });
 
   async function runSession() {
-    const { accessToken, pasToken, expiresIn } = await fetchFreshTokens(cookies, logger);
-    const refreshAt = Date.now() + Math.max(60_000, expiresIn * 1000 - TOKEN_REFRESH_MARGIN_MS);
+    let accessToken, pasToken, refreshAt;
+    if (usePresetTokens) {
+      accessToken = presetAccessToken;
+      pasToken = presetPasToken;
+      const exp = accessTokenExpiry(accessToken);
+      // Disconnect 2min before expiry; in token mode we can't re-auth, so the
+      // next iteration of the outer loop will see no fresh tokens and exit.
+      refreshAt = exp ? exp - 2 * 60_000 : Date.now() + 50 * 60_000;
+      logger.log(`[auth] using preset tokens — will disconnect at ${new Date(refreshAt).toISOString()}`);
+    } else {
+      const fresh = await fetchFreshTokens(cookies, logger);
+      accessToken = fresh.accessToken;
+      pasToken = fresh.pasToken;
+      refreshAt = Date.now() + Math.max(60_000, fresh.expiresIn * 1000 - TOKEN_REFRESH_MARGIN_MS);
+    }
 
     const client = new RiotXmppClient({
       accessToken,
@@ -269,15 +310,23 @@ async function main() {
     try {
       const result = await runSession();
       if (result === "deadline") break;
+      if (usePresetTokens) {
+        // Token mode can't re-auth; loop exit means token is about to expire.
+        // Bail out so a fresh job (with freshly pushed tokens) takes over.
+        logger.log(`[auth] preset token nearing expiry — exiting so next cron picks up fresh tokens`);
+        break;
+      }
     } catch (err) {
       logger.error(`[session] ${err.message}`);
       if (err.message.includes("cookies likely expired") || err.message.includes("RSO reauth")) {
         try {
           await tg.send("⚠️ <b>Tracker tạm dừng</b>\nCookies Riot hết hạn. Cần cập nhật RIOT_SSID secret.");
         } catch {}
-        // Cookies dead — no point retrying in this run. Exit so the cron
-        // doesn't keep firing failed Telegram noti.
         process.exit(2);
+      }
+      if (usePresetTokens) {
+        logger.error(`[session] giving up — token mode can't recover from session error`);
+        process.exit(3);
       }
       await sleep(15_000);
     }

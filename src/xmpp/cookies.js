@@ -90,7 +90,7 @@ export function readCookiesFromEnv(env = process.env) {
   const ssid = env.RIOT_SSID;
   if (!ssid) return null;
   const cookies = [{ name: "ssid", value: ssid }];
-  for (const name of ["tdid", "clid", "csid", "sub"]) {
+  for (const name of ["tdid", "clid", "csid", "sub", "asid", "ccid"]) {
     const v = env[`RIOT_${name.toUpperCase()}`];
     if (v) cookies.push({ name, value: v });
   }

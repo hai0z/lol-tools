@@ -49,7 +49,13 @@ async function detectRepo() {
 }
 
 async function pushSecret(repo, name, value) {
-  await run(GH_EXE, ["secret", "set", name, "--repo", repo, "--body", "-"], { input: value });
+  // Pass via --body argument directly (not stdin) — JWT tokens are URL-safe
+  // base64 + dots, no shell-unsafe chars, and this avoids stdin EOL conversion
+  // on Windows that was corrupting tokens.
+  if (/[\r\n]/.test(value)) {
+    throw new Error(`secret ${name} contains newline — refusing to push`);
+  }
+  await run(GH_EXE, ["secret", "set", name, "--repo", repo, "--body", value]);
   console.log(`  ✓ ${name} pushed (len=${value.length})`);
 }
 

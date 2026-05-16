@@ -77,13 +77,28 @@ async function main() {
   const presetAccessToken = process.env.RIOT_ACCESS_TOKEN;
   const presetPasToken = process.env.RIOT_PAS_TOKEN;
   const usePresetTokens = Boolean(presetAccessToken && presetPasToken);
+  let presetAccessTokenClean = presetAccessToken;
+  let presetPasTokenClean = presetPasToken;
 
   if (!cookies && !usePresetTokens) {
     logger.error("FATAL: need either RIOT_SSID (cookie mode) or RIOT_ACCESS_TOKEN+RIOT_PAS_TOKEN (token mode)");
     process.exit(1);
   }
   if (usePresetTokens) {
-    const exp = accessTokenExpiry(presetAccessToken);
+    // JWT must be 3 base64url parts joined by `.`. Trim defensively in case
+    // the secret was written/read with trailing whitespace (CR, LF, etc).
+    const cleanedAccess = presetAccessToken.trim();
+    const cleanedPas = presetPasToken.trim();
+    const accessParts = cleanedAccess.split(".").length;
+    const pasParts = cleanedPas.split(".").length;
+    logger.log(`[auth] access JWT parts=${accessParts} len=${cleanedAccess.length}, PAS JWT parts=${pasParts} len=${cleanedPas.length}`);
+    if (accessParts !== 3 || pasParts !== 3) {
+      logger.error(`FATAL: token does not look like JWT (expected 3 parts) — secret may be corrupted`);
+      process.exit(4);
+    }
+    presetAccessTokenClean = cleanedAccess;
+    presetPasTokenClean = cleanedPas;
+    const exp = accessTokenExpiry(cleanedAccess);
     if (exp && exp < Date.now()) {
       logger.error(`FATAL: RIOT_ACCESS_TOKEN already expired at ${new Date(exp).toISOString()}`);
       process.exit(2);
@@ -165,8 +180,8 @@ async function main() {
   async function runSession() {
     let accessToken, pasToken, refreshAt;
     if (usePresetTokens) {
-      accessToken = presetAccessToken;
-      pasToken = presetPasToken;
+      accessToken = presetAccessTokenClean;
+      pasToken = presetPasTokenClean;
       const exp = accessTokenExpiry(accessToken);
       // Disconnect 2min before expiry; in token mode we can't re-auth, so the
       // next iteration of the outer loop will see no fresh tokens and exit.

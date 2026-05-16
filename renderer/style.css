@@ -1,0 +1,378 @@
+/* ============================================================
+   Dense info-rich layout — trading-dashboard style.
+   Built on DaisyUI 5 "business" theme.
+   ============================================================ */
+
+/* Tab pages */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ---------- KPI tiles in header strip ---------- */
+.kpi-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 16px;
+  min-width: 110px;
+  white-space: nowrap;
+}
+
+.kpi-label {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: hsl(var(--bc) / 0.45);
+  font-weight: 500;
+}
+
+.kpi-value {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+/* ---------- Sidebar — fixed 180px, aligned with header brand cell ---------- */
+.sidebar {
+  width: 180px;
+  flex: none;
+  background: hsl(var(--b2));
+  border-right: 1px solid hsl(var(--b3));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-nav {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+}
+
+#sidebar-nav li {
+  list-style: none;
+}
+
+#sidebar-nav .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  color: hsl(var(--bc) / 0.7);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  white-space: nowrap;
+  font-size: 12.5px;
+  transition: background 0.1s, color 0.1s;
+}
+
+#sidebar-nav .nav-item i {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+#sidebar-nav .nav-item:hover {
+  background: hsl(var(--b3));
+  color: hsl(var(--bc));
+}
+
+#sidebar-nav .nav-item.menu-active {
+  background: hsl(var(--b3));
+  color: hsl(var(--p));
+  border-left-color: hsl(var(--p));
+  font-weight: 600;
+}
+
+.sidebar-footer {
+  padding: 6px 12px;
+  border-top: 1px solid hsl(var(--b3));
+  font-size: 9px;
+  color: hsl(var(--bc) / 0.35);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- Section header ---------- */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: hsl(var(--b2));
+  border-bottom: 1px solid hsl(var(--b3));
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  color: hsl(var(--bc) / 0.75);
+  min-height: 30px;
+}
+
+/* ---------- Dense table ---------- */
+.dense-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  table-layout: auto;
+}
+
+/* Tier-list table — column widths via class on both th + td */
+.dense-table.tier-table .tier-col-tier { width: 56px; }
+.dense-table.tier-table .tier-col-name { width: auto; }
+.dense-table.tier-table .tier-col-num {
+  width: 90px;
+  padding-right: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dense-table thead th {
+  position: sticky;
+  top: 0;
+  background: hsl(var(--b2));
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  color: hsl(var(--bc) / 0.45);
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1px solid hsl(var(--b3));
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.dense-table tbody td {
+  padding: 5px 10px;
+  border-bottom: 1px solid hsl(var(--b3) / 0.5);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.dense-table tbody tr {
+  transition: background 0.08s;
+}
+
+.dense-table tbody tr:hover {
+  background: hsl(var(--b3) / 0.5);
+}
+
+.dense-table tbody tr.watched {
+  background: hsl(var(--wa) / 0.05);
+}
+
+.dense-table tbody tr.watched:hover {
+  background: hsl(var(--wa) / 0.1);
+}
+
+/* Matches table — clickable rows + expandable detail rows */
+.dense-table tbody tr.match-row {
+  cursor: pointer;
+}
+
+.dense-table tbody tr.match-detail-row.hidden {
+  display: none;
+}
+
+.match-detail-cell {
+  background: hsl(var(--b2) / 0.5);
+  padding: 8px 14px !important;
+}
+
+.match-detail-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr 2fr;
+  gap: 8px 16px;
+  font-size: 11px;
+}
+
+.match-detail-grid > div {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Friends table — make whole row feel clickable */
+.friends-table tbody tr.friend-row {
+  cursor: pointer;
+}
+
+.friends-table tbody tr.friend-row:hover {
+  background: hsl(var(--wa) / 0.08);
+}
+
+.friends-table tbody tr.friend-row.watched:hover {
+  background: hsl(var(--wa) / 0.15);
+}
+
+.dense-table tbody tr.win td:first-child {
+  border-left: 2px solid hsl(var(--su));
+}
+
+.dense-table tbody tr.loss td:first-child {
+  border-left: 2px solid hsl(var(--er));
+}
+
+.dense-table tbody td.muted {
+  color: hsl(var(--bc) / 0.5);
+}
+
+/* Status dot inline */
+.status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.status-dot.online { background: hsl(var(--su)); }
+.status-dot.away { background: hsl(var(--wa)); }
+.status-dot.ingame { background: hsl(var(--er)); box-shadow: 0 0 6px hsl(var(--er) / 0.6); }
+.status-dot.offline { background: hsl(var(--bc) / 0.3); }
+
+/* Tier badge cells */
+.tier-cell {
+  display: inline-block;
+  min-width: 26px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+}
+
+.tier-cell.tier-S { background: hsl(var(--su) / 0.15); color: hsl(var(--su)); }
+.tier-cell.tier-A { background: hsl(var(--wa) / 0.15); color: hsl(var(--wa)); }
+.tier-cell.tier-B { background: hsl(var(--in) / 0.15); color: hsl(var(--in)); }
+.tier-cell.tier-C { background: hsl(var(--bc) / 0.1); color: hsl(var(--bc) / 0.7); }
+.tier-cell.tier-D { background: hsl(var(--er) / 0.15); color: hsl(var(--er)); }
+
+/* ---------- Activity feed (compact list) ---------- */
+#event-log li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-bottom: 1px solid hsl(var(--b3) / 0.4);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+#event-log li:hover {
+  background: hsl(var(--b3) / 0.4);
+}
+
+#event-log .ts {
+  color: hsl(var(--bc) / 0.4);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  flex: none;
+  width: 38px;
+}
+
+#event-log .ev-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  opacity: 0.7;
+}
+
+#event-log .text {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Notifications list ---------- */
+#noti-list li.noti-item {
+  display: block;
+  padding: 8px 14px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  background: hsl(var(--b1));
+  transition: background 0.08s;
+}
+
+#noti-list li.noti-item:hover {
+  background: hsl(var(--b2) / 0.7);
+}
+
+#noti-list li.noti-item.kind-online { border-left-color: hsl(var(--su)); }
+#noti-list li.noti-item.kind-offline { border-left-color: hsl(var(--bc) / 0.3); }
+#noti-list li.noti-item.kind-in-game { border-left-color: hsl(var(--p)); }
+#noti-list li.noti-item.kind-post-game { border-left-color: hsl(var(--in)); }
+#noti-list li.noti-item.kind-champ-select { border-left-color: hsl(var(--wa)); }
+#noti-list li.noti-item.kind-augment { border-left-color: #c084fc; }
+#noti-list li.noti-item.kind-system { border-left-color: hsl(var(--bc) / 0.4); }
+
+.noti-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.noti-title {
+  font-weight: 600;
+  font-size: 12px;
+  flex: 1;
+}
+
+.noti-ts {
+  font-size: 10px;
+  color: hsl(var(--bc) / 0.4);
+  font-variant-numeric: tabular-nums;
+}
+
+.noti-summary {
+  color: hsl(var(--bc) / 0.65);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.noti-lines {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed hsl(var(--b3));
+  font-family: "Consolas", "Fira Code", ui-monospace, monospace;
+  font-size: 10.5px;
+  white-space: pre-wrap;
+  color: hsl(var(--bc) / 0.8);
+  display: none;
+  line-height: 1.5;
+}
+
+#noti-list li.noti-item.expanded .noti-lines {
+  display: block;
+}
+
+/* ---------- Settings row ---------- */
+.setting-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+/* ---------- Scrollbar ---------- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--b3));
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--bc) / 0.25);
+}

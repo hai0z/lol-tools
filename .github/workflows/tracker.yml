@@ -1,0 +1,39 @@
+name: LoL Friends Tracker
+
+on:
+  # Run every 5h45m so a fresh job starts before the previous one hits the
+  # 6h GitHub Actions job timeout. (GitHub cron min granularity is 5min and
+  # is not exact — actual fire may lag a few minutes; small gaps are OK.)
+  schedule:
+    - cron: "0 */5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: tracker
+  cancel-in-progress: false
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - run: npm ci --omit=dev
+
+      - name: Run tracker
+        env:
+          RIOT_SSID: ${{ secrets.RIOT_SSID }}
+          RIOT_TDID: ${{ secrets.RIOT_TDID }}
+          RIOT_CLID: ${{ secrets.RIOT_CLID }}
+          RIOT_CSID: ${{ secrets.RIOT_CSID }}
+          RIOT_SUB: ${{ secrets.RIOT_SUB }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MAX_RUNTIME_MS: "20400000" # 5h40m — exit before 5h45m next cron fires
+        run: node src/xmpp-tracker.js

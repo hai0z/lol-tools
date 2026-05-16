@@ -1,0 +1,88 @@
+{
+  "name": "lol-tracker",
+  "productName": "LoL Tracker",
+  "version": "1.0.0",
+  "description": "LoL friend online tracker, post-game stats, ARAM augment suggestions, rival tracker.",
+  "author": "haing",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node src/xmpp-main.js",
+    "start:lcu": "node src/lcu-main.js",
+    "test-telegram": "node src/test-telegram.js",
+    "electron": "set ELECTRON_RUN_AS_NODE=&& electron electron",
+    "electron:dev": "set ELECTRON_RUN_AS_NODE=&& electron electron --enable-logging",
+    "build": "electron-builder --win nsis --x64",
+    "build:portable": "electron-builder --win portable --x64",
+    "build:all": "electron-builder --win nsis portable --x64",
+    "pack": "electron-builder --dir"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "electron": "^42.1.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.haing.loltracker",
+    "productName": "LoL Tracker",
+    "copyright": "Copyright © 2026 haing",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "src/**/*",
+      "assets/**/*",
+      "!src/lcu-main.js",
+      "!src/test-telegram.js",
+      "!scripts/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": ".env.example", "to": ".env.example" },
+      { "from": "assets", "to": "assets" }
+    ],
+    "asar": true,
+    "asarUnpack": [],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LoL Tracker",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    }
+  }
+}

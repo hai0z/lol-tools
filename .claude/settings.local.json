@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(rm -rf src scripts node_modules)",
+      "Bash(rm -f README.md friends.example.json friends.json state.json package.json package-lock.json .env.example)",
+      "Bash(npm install *)",
+      "Bash(node --check src/lcu.js)",
+      "Bash(node --check src/lcu-main.js)",
+      "Bash(node --check src/test-telegram.js)",
+      "Bash(node -e ' *)",
+      "Bash(powershell -Command 'Get-Process | Where-Object { $_.ProcessName -like '\\\\''*Riot*'\\\\'' } | Select-Object ProcessName, Id | Format-Table -AutoSize')",
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "Bash(find \"/c/Users/haing/AppData/Local/Riot Games\" -maxdepth 6 -type f 2>/dev/null | grep -iE \"cookie|cache\" | head -20)",
+      "Read(//c/Users/haing/AppData/Local/Riot Games/**)",
+      "Bash(timeout 30 node -e ' *)",
+      "Bash(timeout 15 *)",
+      "Bash(timeout 25 node -e ' *)",
+      "Bash(timeout 20 node -e ' *)",
+      "Bash(node --check src/xmpp/cookies.js)",
+      "Bash(node --check src/xmpp/rso.js)",
+      "Bash(node --check src/xmpp/xmpp.js)",
+      "Bash(node --check src/xmpp/namecache.js)",
+      "Bash(node --check src/xmpp-main.js)",
+      "Bash(timeout 25 node src/xmpp-main.js)",
+      "Bash(timeout 35 node src/xmpp-main.js)",
+      "Bash(ps -W)",
+      "Bash(awk '{print $1}')",
+      "Bash(timeout 20 node src/xmpp-main.js)",
+      "Bash(node --check src/xmpp/watchlist.js)",
+      "Bash(node --check src/xmpp/champions.js)",
+      "Bash(node --check src/xmpp/presence-detail.js)",
+      "Bash(# Find LoL client config with chat/match endpoints *)",
+      "Read(//d/Riot Games/League of Legends/**)",
+      "Read(//d/Riot Games/League of Legends/Logs/LeagueClient Logs/**)",
+      "Bash(node --check src/xmpp/matchhistory.js)",
+      "Bash(node --check src/xmpp/debouncer.js)"
+    ]
+  }
+}

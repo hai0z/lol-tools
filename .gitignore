@@ -1,0 +1,13 @@
+node_modules/
+.env
+state.json
+champions.json
+items.json
+augments.json
+champion-tier.json
+rival-db.json
+*.log
+dist/
+build/icon.png
+build/icon.ico
+assets/icon.png

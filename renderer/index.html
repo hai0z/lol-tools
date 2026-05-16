@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="business">
+
+<head>
+  <meta charset="UTF-8">
+  <title>LoL Tracker</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="bg-base-100 text-base-content h-screen overflow-hidden flex flex-col font-sans text-[13px]">
+
+  <!-- Header strip: brand + 4 KPI tiles + status -->
+  <header class="flex-none border-b border-base-300 bg-base-200">
+    <div class="flex items-stretch h-12">
+      <!-- Brand -->
+      <div class="flex items-center gap-2 px-4 border-r border-base-300 min-w-[180px]">
+        <i data-lucide="swords" class="w-4 h-4 text-warning"></i>
+        <span class="font-semibold tracking-wide text-warning uppercase text-xs">LoL Tracker</span>
+      </div>
+
+      <!-- KPI tiles -->
+      <div class="flex-1 flex items-stretch divide-x divide-base-300 overflow-x-auto">
+        <div class="kpi-tile">
+          <div class="kpi-label">Online</div>
+          <div class="kpi-value" id="kpi-online"><span class="text-success">0</span></div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Watching</div>
+          <div class="kpi-value" id="kpi-watching"><span class="text-warning">0</span></div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">In-game</div>
+          <div class="kpi-value" id="kpi-ingame"><span class="text-error">0</span></div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Events 24h</div>
+          <div class="kpi-value" id="kpi-events">0</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Last event</div>
+          <div class="kpi-value text-base-content/70" id="kpi-last">—</div>
+        </div>
+      </div>
+
+      <!-- Status -->
+      <div class="flex items-center gap-2 px-4 border-l border-base-300">
+        <span id="status-dot" class="inline-block w-2 h-2 rounded-full bg-warning animate-pulse"></span>
+        <span id="status" class="text-xs uppercase tracking-wider text-base-content/70">Connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Body: sidebar + main -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Sidebar (icon-only, hover labels) -->
+    <aside class="sidebar">
+      <ul class="flex-1 py-2" id="sidebar-nav">
+        <li><a class="nav-item" data-tab="dashboard" title="Dashboard">
+          <i data-lucide="layout-dashboard"></i><span class="nav-label">Dashboard</span>
+        </a></li>
+        <li><a class="nav-item" data-tab="notifications" title="Notifications">
+          <i data-lucide="bell"></i><span class="nav-label">Notifications</span>
+          <span class="badge badge-error badge-xs ml-auto" id="noti-badge" hidden>0</span>
+        </a></li>
+        <li><a class="nav-item" data-tab="friends" title="Friends">
+          <i data-lucide="users"></i><span class="nav-label">Friends</span>
+        </a></li>
+        <li><a class="nav-item" data-tab="matches" title="Matches">
+          <i data-lucide="scroll-text"></i><span class="nav-label">Matches</span>
+        </a></li>
+        <li><a class="nav-item" data-tab="tierlist" title="Tier List">
+          <i data-lucide="trophy"></i><span class="nav-label">Tier list</span>
+        </a></li>
+        <li><a class="nav-item" data-tab="settings" title="Settings">
+          <i data-lucide="settings"></i><span class="nav-label">Settings</span>
+        </a></li>
+      </ul>
+      <div class="sidebar-footer">v1.0 · XMPP+LCU</div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 overflow-y-auto bg-base-100">
+
+      <!-- =========================================================
+           DASHBOARD
+           ========================================================= -->
+      <section class="page active" data-tab="dashboard">
+        <div class="grid grid-cols-12 gap-px bg-base-300">
+
+          <!-- Friend table column (8/12) -->
+          <div class="col-span-12 xl:col-span-8 bg-base-100 min-h-[60vh]">
+            <div class="section-header">
+              <div class="flex items-center gap-2">
+                <i data-lucide="users" class="w-3.5 h-3.5 text-base-content/60"></i>
+                <span>Friends online</span>
+                <span class="text-base-content/40" id="online-summary">—</span>
+              </div>
+              <div class="flex items-center gap-2 text-[10px] text-base-content/40 uppercase tracking-wider">
+                <label class="flex items-center gap-1 cursor-pointer">
+                  <input type="checkbox" id="dash-only-watched" class="checkbox checkbox-xs checkbox-warning">
+                  <span>Watched only</span>
+                </label>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="dense-table">
+                <thead>
+                  <tr>
+                    <th class="w-8"></th>
+                    <th>Friend</th>
+                    <th>Status</th>
+                    <th>Champion</th>
+                    <th>Queue</th>
+                    <th class="text-right">Time</th>
+                  </tr>
+                </thead>
+                <tbody id="online-list"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Activity feed (4/12) -->
+          <div class="col-span-12 xl:col-span-4 bg-base-100 min-h-[60vh] flex flex-col">
+            <div class="section-header">
+              <div class="flex items-center gap-2">
+                <i data-lucide="activity" class="w-3.5 h-3.5 text-base-content/60"></i>
+                <span>Activity feed</span>
+              </div>
+            </div>
+            <ul class="flex-1 overflow-y-auto" id="event-log"></ul>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- =========================================================
+           NOTIFICATIONS
+           ========================================================= -->
+      <section class="page" data-tab="notifications">
+        <div class="section-header">
+          <div class="flex items-center gap-2">
+            <i data-lucide="bell" class="w-3.5 h-3.5 text-base-content/60"></i>
+            <span>Notifications</span>
+            <span class="text-base-content/40" id="noti-count">0</span>
+          </div>
+          <button class="btn btn-ghost btn-xs gap-1" id="noti-clear">
+            <i data-lucide="trash-2" class="w-3 h-3"></i>
+            Clear
+          </button>
+        </div>
+
+        <div class="px-3 py-2 border-b border-base-300 flex flex-wrap gap-3 text-[11px] bg-base-200">
+          <label class="cursor-pointer flex items-center gap-1">
+            <input type="checkbox" value="champ-select" checked class="noti-kind checkbox checkbox-xs checkbox-warning">
+            <span>Champ select</span>
+          </label>
+          <label class="cursor-pointer flex items-center gap-1">
+            <input type="checkbox" value="augment" checked class="noti-kind checkbox checkbox-xs checkbox-primary">
+            <span>Augments</span>
+          </label>
+          <label class="cursor-pointer flex items-center gap-1">
+            <input type="checkbox" value="in-game" checked class="noti-kind checkbox checkbox-xs">
+            <span>In-game</span>
+          </label>
+          <label class="cursor-pointer flex items-center gap-1">
+            <input type="checkbox" value="post-game" checked class="noti-kind checkbox checkbox-xs checkbox-info">
+            <span>Post-game</span>
+          </label>
+          <label class="cursor-pointer flex items-center gap-1">
+            <input type="checkbox" value="online" checked class="noti-kind checkbox checkbox-xs checkbox-success">
+            <span>Online</span>
+          </label>
+          <label class="cursor-pointer flex items-center gap-1">
+            <input type="checkbox" value="system" checked class="noti-kind checkbox checkbox-xs">
+            <span>System</span>
+          </label>
+        </div>
+
+        <ul id="noti-list" class="divide-y divide-base-300"></ul>
+      </section>
+
+      <!-- =========================================================
+           FRIENDS
+           ========================================================= -->
+      <section class="page" data-tab="friends">
+        <div class="section-header">
+          <div class="flex items-center gap-2">
+            <i data-lucide="users" class="w-3.5 h-3.5 text-base-content/60"></i>
+            <span>Friends</span>
+            <span class="text-base-content/40" id="friends-count">—</span>
+          </div>
+        </div>
+
+        <!-- Help banner: explain how to add to watchlist -->
+        <div class="px-3 py-2 border-b border-base-300 bg-warning/10 text-warning text-[11px] flex items-start gap-2">
+          <i data-lucide="info" class="w-3.5 h-3.5 flex-none mt-0.5"></i>
+          <span>
+            <b>Tick vào ô "Theo dõi"</b> ở cột đầu để thêm friend vào watchlist —
+            bạn sẽ nhận thông báo chi tiết khi họ online, vào trận và xong trận.
+          </span>
+        </div>
+
+        <div class="px-3 py-2 border-b border-base-300 bg-base-200 flex items-center gap-3 text-[11px]">
+          <label class="input input-xs input-bordered flex items-center gap-1 flex-1 max-w-xs h-7">
+            <i data-lucide="search" class="w-3 h-3 opacity-50"></i>
+            <input type="search" id="friend-search" placeholder="Tìm theo tên…" class="grow text-[11px]">
+          </label>
+          <label class="cursor-pointer flex items-center gap-1">
+            <input type="checkbox" id="filter-online" class="checkbox checkbox-xs checkbox-success">
+            <span>Chỉ online</span>
+          </label>
+          <label class="cursor-pointer flex items-center gap-1">
+            <input type="checkbox" id="filter-watched" class="checkbox checkbox-xs checkbox-warning">
+            <span>Chỉ đã theo dõi</span>
+          </label>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="dense-table friends-table">
+            <thead>
+              <tr>
+                <th class="w-20 text-center">Theo dõi</th>
+                <th>Friend</th>
+                <th>Status</th>
+                <th>Champion</th>
+                <th>Queue</th>
+                <th class="text-right">Time</th>
+              </tr>
+            </thead>
+            <tbody id="friend-grid"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           MATCHES
+           ========================================================= -->
+      <section class="page" data-tab="matches">
+        <div class="section-header">
+          <div class="flex items-center gap-2">
+            <i data-lucide="scroll-text" class="w-3.5 h-3.5 text-base-content/60"></i>
+            <span>Lịch sử trận đấu</span>
+            <span class="text-base-content/40 normal-case text-[10px]">· 10 trận gần nhất · click row để xem chi tiết</span>
+          </div>
+          <select id="match-friend-pick" class="select select-xs select-bordered h-7 text-[11px] min-w-[180px]"></select>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="dense-table">
+            <thead>
+              <tr>
+                <th class="w-12">Result</th>
+                <th>Champion</th>
+                <th class="text-right">KDA</th>
+                <th class="text-right">DMG</th>
+                <th class="text-right">When</th>
+              </tr>
+            </thead>
+            <tbody id="match-list"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TIER LIST
+           ========================================================= -->
+      <section class="page" data-tab="tierlist">
+        <div class="section-header">
+          <div class="flex items-center gap-2">
+            <i data-lucide="trophy" class="w-3.5 h-3.5 text-base-content/60"></i>
+            <span>ARAM Hỗn Loạn — Tier list</span>
+            <span class="text-base-content/40">172 champion · data Blitz</span>
+          </div>
+          <label class="input input-xs input-bordered flex items-center gap-1 h-7 max-w-xs">
+            <i data-lucide="search" class="w-3 h-3 opacity-50"></i>
+            <input type="search" id="tier-search" placeholder="Filter champion…" class="grow text-[11px]">
+          </label>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="dense-table tier-table">
+            <thead>
+              <tr>
+                <th class="tier-col-tier text-center">Tier</th>
+                <th class="tier-col-name">Champion</th>
+                <th class="tier-col-num text-right">Win rate</th>
+                <th class="tier-col-num text-right">Pick rate</th>
+                <th class="tier-col-num text-right">Trận</th>
+              </tr>
+            </thead>
+            <tbody id="tier-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SETTINGS
+           ========================================================= -->
+      <section class="page" data-tab="settings">
+        <div class="section-header">
+          <div class="flex items-center gap-2">
+            <i data-lucide="settings" class="w-3.5 h-3.5 text-base-content/60"></i>
+            <span>Cài đặt</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-px bg-base-300">
+
+          <!-- Toggles -->
+          <div class="bg-base-100 p-4 space-y-3">
+            <div class="text-[10px] uppercase tracking-wider text-base-content/40 font-semibold">Thông báo &amp; Tự động</div>
+
+            <div class="setting-row">
+              <input type="checkbox" id="cfg-native" class="toggle toggle-primary toggle-sm">
+              <div class="flex-1">
+                <div class="text-[12px]">Thông báo Windows</div>
+                <div class="text-[10px] text-base-content/50">Hiện toast popup trên Windows cho mỗi sự kiện.</div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <input type="checkbox" id="cfg-telegram" class="toggle toggle-primary toggle-sm">
+              <div class="flex-1">
+                <div class="text-[12px]">Gửi qua Telegram</div>
+                <div class="text-[10px] text-base-content/50">Forward thông báo rich-format đến Telegram bot của bạn.</div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <input type="checkbox" id="cfg-auto-accept" class="toggle toggle-primary toggle-sm">
+              <div class="flex-1">
+                <div class="text-[12px]">Tự động accept queue</div>
+                <div class="text-[10px] text-base-content/50">Cần LoL Client đang mở. Tự bấm Accept khi tìm trận xong.</div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <input type="checkbox" id="cfg-show-self" class="toggle toggle-primary toggle-sm">
+              <div class="flex-1">
+                <div class="text-[12px]">Thống kê trận của bạn</div>
+                <div class="text-[10px] text-base-content/50">Sau mỗi trận: KDA, sát thương, xếp hạng trong team.</div>
+              </div>
+            </div>
+
+            <div class="pt-3 mt-3 border-t border-base-300">
+              <div class="text-[10px] uppercase tracking-wider text-base-content/40 font-semibold mb-2">Overlay in-game</div>
+              <div class="text-[10px] text-base-content/50 mb-2">
+                Mỗi 5 phút trong trận, overlay góc phải màn hình hiện đứa ngu nhất team.
+              </div>
+              <div class="flex gap-2">
+                <button id="btn-test-overlay" class="btn btn-sm btn-outline btn-primary flex-1 gap-1">
+                  <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                  Test overlay
+                </button>
+                <button id="btn-hide-overlay" class="btn btn-sm btn-outline gap-1">
+                  <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                  Ẩn
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Telegram config -->
+          <div class="bg-base-100 p-4 space-y-3">
+            <div class="text-[10px] uppercase tracking-wider text-base-content/40 font-semibold flex items-center gap-2">
+              <i data-lucide="send" class="w-3 h-3"></i>
+              Cấu hình Telegram bot
+            </div>
+
+            <div>
+              <label class="text-[10px] uppercase tracking-wider text-base-content/40">Bot token</label>
+              <input type="text" id="telegram-token" placeholder="123456789:ABCdefGHIjkl…"
+                class="input input-xs input-bordered w-full font-mono text-[11px] mt-1">
+              <div class="text-[10px] text-base-content/50 mt-1">
+                Lấy token bằng cách chat với
+                <a href="https://t.me/BotFather" target="_blank" class="link link-primary">@BotFather</a>
+                trên Telegram, gõ <code>/newbot</code>.
+              </div>
+            </div>
+
+            <div>
+              <label class="text-[10px] uppercase tracking-wider text-base-content/40">Chat ID</label>
+              <input type="text" id="telegram-chat-id" placeholder="123456789"
+                class="input input-xs input-bordered w-full font-mono text-[11px] mt-1">
+              <div class="text-[10px] text-base-content/50 mt-2 leading-relaxed">
+                <i data-lucide="info" class="w-3 h-3 inline"></i>
+                Mở Telegram, tìm
+                <a href="https://t.me/userinfobot" target="_blank" class="link link-primary">@userinfobot</a>,
+                bấm <b>Start</b> → copy ID dán vào ô trên. Sau khi lưu, gửi <code>/start</code> cho bot của bạn để mở kênh chat.
+              </div>
+            </div>
+
+            <div id="telegram-status"></div>
+
+            <button id="save-telegram-btn" class="btn btn-primary btn-sm gap-1 w-full">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              Lưu cấu hình Telegram
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Footer log strip -->
+  <footer class="flex-none bg-base-200 border-t border-base-300 px-3 py-1 text-[10px] text-base-content/50 truncate flex items-center gap-2">
+    <i data-lucide="terminal" class="w-3 h-3 flex-none"></i>
+    <span id="tool-log-last">…</span>
+  </footer>
+
+  <script>
+    if (window.lucide) lucide.createIcons();
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node --check src/riot.js)",
+      "Bash(node --check src/telegram.js)",
+      "Bash(node --check src/state.js)",
+      "Bash(node --check src/format.js)",
+      "Bash(node --check src/resolve-puuids.js)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" -H \"X-Riot-Token: RGAPI-d679de17-da62-489b-8a07-6e9680feebfd\" \"https://sea.api.riotgames.com/riot/account/v1/accounts/by-riot-id/Faker/KR1\")",
+      "Bash(node -e ' *)"
+    ]
+  }
+}

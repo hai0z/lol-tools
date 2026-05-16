@@ -1,0 +1,7 @@
+{
+  "_comment": "Liệt kê friend bạn muốn nhận noti chi tiết khi họ vào trận. Format: gameName#tag (giống như trong LoL). Trường hợp tên có ký tự đặc biệt vẫn paste nguyên.",
+  "watchlist": [
+    "Faker#KR1",
+    "Tên bạn bè#tag"
+  ]
+}

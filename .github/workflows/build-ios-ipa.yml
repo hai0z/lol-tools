@@ -1,0 +1,149 @@
+name: Build iOS Unsigned IPA (LoL Tracker Mobile)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "iOS Bundle Identifier (tùy chọn)"
+        required: false
+        default: "com.loltracker.mobile"
+
+jobs:
+  build-ios-ipa:
+    name: Build Unsigned iOS IPA (arm64)
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Check Xcode & CocoaPods environment
+        run: |
+          xcodebuild -version
+          pod --version
+          node -v
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Apply custom bundle identifier (if provided)
+        working-directory: mobile
+        env:
+          CUSTOM_BUNDLE_ID: ${{ github.event.inputs.bundle_id }}
+        run: |
+          if [ -n "$CUSTOM_BUNDLE_ID" ]; then
+            node -e '
+              const fs = require("fs");
+              const p = "app.json";
+              const j = JSON.parse(fs.readFileSync(p, "utf8"));
+              j.expo.ios = j.expo.ios || {};
+              j.expo.ios.bundleIdentifier = process.env.CUSTOM_BUNDLE_ID;
+              fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
+              console.log("Set bundleIdentifier =", j.expo.ios.bundleIdentifier);
+            '
+          fi
+
+      - name: Generate native iOS project (Expo Prebuild)
+        working-directory: mobile
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
+      - name: Install CocoaPods
+        working-directory: mobile/ios
+        run: pod install --repo-update
+
+      - name: Build unsigned Release .app for physical iPhone (arm64)
+        working-directory: mobile/ios
+        env:
+          CI: "1"
+          RCT_NO_LAUNCH_PACKAGER: "1"
+        run: |
+          set -euo pipefail
+          export NODE_BINARY="$(which node)"
+          echo "NODE_BINARY=$NODE_BINARY"
+
+          WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
+          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | python3 -c "
+          import sys, json
+          schemes = json.load(sys.stdin)['workspace']['schemes']
+          preferred = [s for s in schemes if 'lol' in s.lower() or 'tracker' in s.lower() or 'mobile' in s.lower()]
+          print(preferred[0] if preferred else schemes[0])
+          ")
+          echo "Workspace: $WORKSPACE"
+          echo "Scheme: $SCHEME"
+
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY_NAME="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO \
+            build
+
+      - name: Package LoLTracker-unsigned.ipa
+        working-directory: mobile/ios
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find "$PWD/build/Build/Products/Release-iphoneos" -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: Built .app not found!"
+            ls -la "$PWD/build/Build/Products/Release-iphoneos" || true
+            exit 1
+          fi
+          echo "Found app bundle: $APP_PATH"
+
+          if [ ! -f "$APP_PATH/main.jsbundle" ]; then
+            echo "WARNING: main.jsbundle not found in .app — contents:"
+            ls -la "$APP_PATH"
+          else
+            ls -lh "$APP_PATH/main.jsbundle"
+          fi
+
+          STAGE_DIR="$PWD/ipa_stage"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR/Payload"
+          cp -R "$APP_PATH" "$STAGE_DIR/Payload/"
+
+          # Strip any stale _CodeSignature so Sideloadly / SideStore / ESign signs cleanly
+          rm -rf "$STAGE_DIR/Payload/"*.app/_CodeSignature
+
+          cd "$STAGE_DIR"
+          zip -r -y "$GITHUB_WORKSPACE/LoLTracker-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/LoLTracker-unsigned.ipa"
+
+      - name: Upload LoLTracker-unsigned.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoLTracker-unsigned-ipa
+          path: LoLTracker-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error

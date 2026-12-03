@@ -3,15 +3,6 @@ name: Build iOS Unsigned IPA (LoL Tracker Mobile)
 on:
   workflow_dispatch:
     inputs:
-      runner:
-        description: "macOS Runner (chọn macos-15-intel nếu arm64 đang kẹt hàng đợi)"
-        type: choice
-        required: false
-        default: "macos-15"
-        options:
-          - macos-15
-          - macos-15-intel
-          - macos-26
       bundle_id:
         description: "iOS Bundle Identifier (tùy chọn)"
         required: false
@@ -19,8 +10,8 @@ on:
 
 jobs:
   build-ios-ipa:
-    name: Build Unsigned iOS IPA (arm64)
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    name: Build Unsigned iOS IPA (arm64 · Bitrise M4 Large)
+    runs-on: bitrise-runner-test
     timeout-minutes: 45
 
     steps:
@@ -38,16 +29,19 @@ jobs:
         id: xcode
         run: |
           set -euo pipefail
-          echo "Runner: ${{ inputs.runner || 'macos-15' }}"
           echo "Installed Xcode bundles:"
           ls -d /Applications/Xcode*.app || true
 
-          # Expo SDK 58 (ExpoModulesJSI, swift-tools-version: 6.2) requires Xcode 26+ (Swift 6.2+)
-          BEST_XCODE=$(python3 - <<'PY'
+          CURRENT_VER=$(xcodebuild -version | awk '/Xcode/{print $2}')
+          echo "Default Xcode: $CURRENT_VER"
+
+          # If default Xcode is already >= 26.4 (e.g. Bitrise osx-goldengate), keep it directly
+          if ! python3 -c "import sys; v=tuple(int(x) for x in sys.argv[1].split('.')[:2]); sys.exit(0 if v >= (26, 4) else 1)" "$CURRENT_VER"; then
+            BEST_XCODE=$(python3 - <<'PY'
           import glob, re
           cands = []
-          for p in glob.glob("/Applications/Xcode_*.app"):
-              m = re.search(r"Xcode_(\d+(?:\.\d+)*)\.app$", p)
+          for p in glob.glob("/Applications/Xcode*.app"):
+              m = re.search(r"Xcode[_-](\d+(?:\.\d+)*)\.app$", p)
               if not m:
                   continue
               ver = tuple(int(x) for x in m.group(1).split("."))
@@ -56,10 +50,11 @@ jobs:
           cands.sort()
           print(cands[-1][1] if cands else "")
           PY
-          )
-          if [ -n "$BEST_XCODE" ]; then
-            echo "Selecting newest Xcode 26+: $BEST_XCODE"
-            sudo xcode-select -s "$BEST_XCODE/Contents/Developer"
+            )
+            if [ -n "$BEST_XCODE" ]; then
+              echo "Selecting newest Xcode 26+: $BEST_XCODE"
+              sudo xcode-select -s "$BEST_XCODE/Contents/Developer"
+            fi
           fi
 
           ACTIVE_VER=$(xcodebuild -version | awk '/Xcode/{print $2}')
@@ -130,9 +125,9 @@ jobs:
           path: |
             mobile/ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-${{ inputs.runner || 'macos-15' }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile') }}
+          key: pods-bitrise-${{ steps.xcode.outputs.version }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile') }}
           restore-keys: |
-            pods-${{ inputs.runner || 'macos-15' }}-${{ steps.xcode.outputs.version }}-
+            pods-bitrise-${{ steps.xcode.outputs.version }}-
 
       - name: Install CocoaPods
         working-directory: mobile/ios

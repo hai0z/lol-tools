@@ -3,6 +3,15 @@ name: Build iOS Unsigned IPA (LoL Tracker Mobile)
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: "macOS Runner (chọn macos-15-intel nếu arm64 đang kẹt hàng đợi)"
+        type: choice
+        required: false
+        default: "macos-15"
+        options:
+          - macos-15
+          - macos-15-intel
+          - macos-26
       bundle_id:
         description: "iOS Bundle Identifier (tùy chọn)"
         required: false
@@ -11,7 +20,7 @@ on:
 jobs:
   build-ios-ipa:
     name: Build Unsigned iOS IPA (arm64)
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 45
 
     steps:
@@ -25,19 +34,16 @@ jobs:
           cache: "npm"
           cache-dependency-path: mobile/package-lock.json
 
-      - name: Select Xcode 26.4+ & verify environment
+      - name: Select Xcode 26+ & verify environment
+        id: xcode
         run: |
           set -euo pipefail
+          echo "Runner: ${{ inputs.runner || 'macos-15' }}"
           echo "Installed Xcode bundles:"
           ls -d /Applications/Xcode*.app || true
 
-          # Expo SDK 58 (ExpoModulesJSI, swift-tools-version: 6.2) requires Xcode 26.4+
-          CURRENT_VER=$(xcodebuild -version | awk '/Xcode/{print $2}')
-          echo "Default Xcode: $CURRENT_VER"
-          if python3 -c "import sys; v=tuple(int(x) for x in sys.argv[1].split('.')[:2]); sys.exit(0 if v >= (26, 4) else 1)" "$CURRENT_VER"; then
-            echo "Default Xcode $CURRENT_VER satisfies >= 26.4"
-          else
-            BEST_XCODE=$(python3 - <<'PY'
+          # Expo SDK 58 (ExpoModulesJSI, swift-tools-version: 6.2) requires Xcode 26+ (Swift 6.2+)
+          BEST_XCODE=$(python3 - <<'PY'
           import glob, re
           cands = []
           for p in glob.glob("/Applications/Xcode_*.app"):
@@ -45,16 +51,26 @@ jobs:
               if not m:
                   continue
               ver = tuple(int(x) for x in m.group(1).split("."))
-              if ver >= (26, 4):
+              if ver >= (26, 0):
                   cands.append((ver, p))
           cands.sort()
           print(cands[-1][1] if cands else "")
           PY
-            )
-            if [ -n "$BEST_XCODE" ]; then
-              echo "Switching to $BEST_XCODE"
-              sudo xcode-select -s "$BEST_XCODE/Contents/Developer"
-            fi
+          )
+          if [ -n "$BEST_XCODE" ]; then
+            echo "Selecting newest Xcode 26+: $BEST_XCODE"
+            sudo xcode-select -s "$BEST_XCODE/Contents/Developer"
+          fi
+
+          ACTIVE_VER=$(xcodebuild -version | awk '/Xcode/{print $2}')
+          echo "version=$ACTIVE_VER" >> "$GITHUB_OUTPUT"
+          if python3 -c "import sys; v=tuple(int(x) for x in sys.argv[1].split('.')[:2]); sys.exit(0 if v >= (26, 4) else 1)" "$ACTIVE_VER"; then
+            echo "EXPO_USE_PRECOMPILED_MODULES=1" >> "$GITHUB_ENV"
+            echo "xcode_ge_26_4=true" >> "$GITHUB_OUTPUT"
+          else
+            # Precompiled ExpoModulesCore tarballs use Swift 6.3.1 (Xcode 26.4+); build from source on Xcode 26.3 (Swift 6.2.3)
+            echo "EXPO_USE_PRECOMPILED_MODULES=0" >> "$GITHUB_ENV"
+            echo "xcode_ge_26_4=false" >> "$GITHUB_OUTPUT"
           fi
 
           xcodebuild -version
@@ -89,15 +105,34 @@ jobs:
           CI: "1"
         run: npx expo prebuild --platform ios --clean --no-install
 
+      - name: Configure Podfile for active Xcode version
+        working-directory: mobile/ios
+        run: |
+          set -euo pipefail
+          echo "EXPO_USE_PRECOMPILED_MODULES=${EXPO_USE_PRECOMPILED_MODULES:-}"
+          if [ "${EXPO_USE_PRECOMPILED_MODULES:-}" = "0" ] && [ -f Podfile ]; then
+            python3 - <<'PY'
+          p = "Podfile"
+          s = open(p, "r", encoding="utf-8").read()
+          if "EXPO_USE_PRECOMPILED_MODULES" in s:
+              import re
+              s = re.sub(r"ENV\['EXPO_USE_PRECOMPILED_MODULES'\]\s*(\|\|)?=\s*['\"]1['\"]", "ENV['EXPO_USE_PRECOMPILED_MODULES'] = '0'", s)
+          else:
+              s = "ENV['EXPO_USE_PRECOMPILED_MODULES'] = '0'\n" + s
+          open(p, "w", encoding="utf-8").write(s)
+          print("Configured Podfile with EXPO_USE_PRECOMPILED_MODULES=0")
+          PY
+          fi
+
       - name: Cache CocoaPods
         uses: actions/cache@v4
         with:
           path: |
             mobile/ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-macos26-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile') }}
+          key: pods-${{ inputs.runner || 'macos-15' }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile') }}
           restore-keys: |
-            pods-macos26-
+            pods-${{ inputs.runner || 'macos-15' }}-${{ steps.xcode.outputs.version }}-
 
       - name: Install CocoaPods
         working-directory: mobile/ios
@@ -105,6 +140,8 @@ jobs:
 
       - name: Harden ExpoModulesJSI build script for unsigned CI
         working-directory: mobile
+        env:
+          XCODE_GE_26_4: ${{ steps.xcode.outputs.xcode_ge_26_4 }}
         run: |
           set -euo pipefail
           SCRIPT="node_modules/expo-modules-jsi/apple/scripts/build-xcframework.sh"
@@ -127,6 +164,24 @@ jobs:
               print("Patched", p)
           else:
               print("No changes needed for", p)
+          PY
+          fi
+
+          PKG="node_modules/expo-modules-jsi/apple/Package.swift"
+          if [ "${XCODE_GE_26_4:-false}" != "true" ] && [ -f "$PKG" ]; then
+            python3 - "$PKG" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, "r", encoding="utf-8").read()
+          orig = s
+          for line in [
+              '          "-Werror", "ImplicitStrongCapture",\n',
+              '          "-Werror", "NoUsage",\n',
+          ]:
+              s = s.replace(line, "")
+          if s != orig:
+              open(p, "w", encoding="utf-8").write(s)
+              print("Stripped Xcode 27 -Werror diagnostic groups from", p)
           PY
           fi
 

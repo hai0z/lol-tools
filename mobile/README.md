@@ -19,7 +19,7 @@ Phiên bản di động **độc lập hoàn toàn (không cần server)** dành
 
 ## Cách build & cài lên iPhone MIỄN PHÍ (\$0) từ Windows (Không cần Mac · Không cần Apple Dev)
 
-Repo đã được cấu hình sẵn workflow GitHub Actions [build-ios-ipa.yml](../.github/workflows/build-ios-ipa.yml) chạy máy Mac ảo `macos-26` (Xcode 26.4+) miễn phí của GitHub để xuất sẵn file **`LoLTracker-unsigned.ipa`**.
+Repo đã được cấu hình sẵn workflow GitHub Actions [build-ios-ipa.yml](../.github/workflows/build-ios-ipa.yml) chạy máy Mac ảo miễn phí của GitHub (`macos-15` với Xcode 26.3 mặc định, có thể chọn dự phòng `macos-15-intel` nếu cụm arm64 đang đông, hoặc `macos-26`) để xuất sẵn file **`LoLTracker-unsigned.ipa`**.
 
 ### Bước 1 — Push thư mục `mobile/` và workflow lên GitHub
 *(Chỉ add đúng thư mục `mobile/` và file workflow để không đẩy nhầm file cấu hình/token cá nhân)*:

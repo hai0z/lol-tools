@@ -1,7 +1,6 @@
 import React from "react";
 import {
   ImageBackground,
-  Modal,
   ScrollView,
   StyleSheet,
   Switch,
@@ -9,21 +8,23 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { REGION_LIST, champSplashUrl, getRegionChampion } from "../theme/regions";
+import { FONTS } from "../theme/typography";
+import { ChamferCard, DiamondDot, HexSwatch, SlantedPill } from "./HextechPrimitives";
 
-export function SettingsModal({
-  visible,
+// Dedicated full-screen Settings, Riot Account Login & 12-Region Theme Gallery tab
+// (always 1-tap away on the Bottom Dock — zero hidden modals!).
+export const SettingsTab = React.memo(function SettingsTab({
   theme,
   settings,
   selfAccount,
   isSignedIn,
+  bottomPadding,
   onUpdateSettings,
   onLogin,
   onLogout,
-  onClose,
 }) {
   const activeChamp = getRegionChampion(theme, settings.regionChamps);
 
@@ -33,237 +34,238 @@ export function SettingsModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaProvider>
-        <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]} edges={["top", "bottom"]}>
-        <View style={[styles.header, { borderBottomColor: theme.border, backgroundColor: theme.surfaceSolid }]}>
-          <View style={styles.titleRow}>
-            <View style={[styles.headerEmblem, { borderColor: theme.primary, backgroundColor: theme.primarySoft }]}>
-              <Ionicons name="color-palette-outline" size={14} color={theme.primary} />
-            </View>
-            <Text style={styles.title}>GIAO DIỆN & BẢO VỆ VANGUARD</Text>
+    <ScrollView
+      contentContainerStyle={[styles.body, { paddingBottom: bottomPadding }]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* 1. Riot Account Login / Switch / Logout right at the TOP! */}
+      <View style={styles.sectionHeadRow}>
+        <DiamondDot size={6} color={theme.primary} />
+        <Text style={styles.sectionLabel}>TÀI KHOẢN RIOT GAMES (0 SERVER)</Text>
+      </View>
+      <ChamferCard
+        chamfer={12}
+        bevelBg={theme.bgDeep}
+        fillTop={theme.surface2}
+        fillBottom={theme.surface}
+        borderColor={theme.border}
+        topBeamColors={[theme.primary, theme.accent]}
+        cornerAccentColor={theme.primary}
+        contentStyle={styles.cardPad}
+      >
+        <View style={styles.accountRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.accountName}>{selfAccount || "Chưa đăng nhập Riot"}</Text>
+            <Text style={styles.accountSub}>
+              {isSignedIn
+                ? "Đang kết nối trực tiếp Riot XMPP (5223/TLS) · Ẩn danh hoàn toàn"
+                : "Bấm nút bên dưới để đăng nhập trực tiếp trên iPhone (tích Stay signed in)"}
+            </Text>
           </View>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={10}>
-            <Ionicons name="close" size={22} color="#CBD5E1" />
-          </TouchableOpacity>
+        </View>
+        <View style={styles.btnRow}>
+          <SlantedPill
+            onPress={onLogin}
+            fill={theme.primary}
+            borderColor={theme.primary}
+            style={{ flex: 1, alignSelf: "stretch" }}
+            contentStyle={styles.modalBtnInner}
+          >
+            <Ionicons name="log-in-outline" size={15} color="#05080F" />
+            <Text style={styles.primaryBtnText}>
+              {isSignedIn ? "ĐỔI TÀI KHOẢN / ĐĂNG NHẬP LẠI" : "ĐĂNG NHẬP RIOT NGAY"}
+            </Text>
+          </SlantedPill>
+
+          {isSignedIn ? (
+            <SlantedPill
+              onPress={onLogout}
+              fill="rgba(244, 63, 94, 0.14)"
+              borderColor="rgba(244, 63, 94, 0.48)"
+              contentStyle={styles.modalBtnInner}
+            >
+              <Text style={styles.dangerBtnText}>ĐĂNG XUẤT</Text>
+            </SlantedPill>
+          ) : null}
+        </View>
+      </ChamferCard>
+
+      {/* 2. 12 Runeterra Region Visual Splash Gallery */}
+      <View style={[styles.sectionHeadRow, { marginTop: 20 }]}>
+        <DiamondDot size={6} color={theme.accent} />
+        <Text style={styles.sectionLabel}>ĐỔI THEME · 12 VÙNG ĐẤT RUNETERRA (V2)</Text>
+      </View>
+      <View style={styles.regionGrid}>
+        {REGION_LIST.map((r) => {
+          const active = r.id === settings.themeId;
+          const previewChamp = getRegionChampion(r, settings.regionChamps);
+          return (
+            <TouchableOpacity
+              key={r.id}
+              onPress={() => onUpdateSettings({ themeId: r.id })}
+              activeOpacity={0.8}
+              style={[
+                styles.regionCard,
+                {
+                  borderColor: active ? r.primary : r.borderSubtle,
+                  borderWidth: active ? 1.5 : 1,
+                },
+              ]}
+            >
+              <ImageBackground
+                source={{ uri: previewChamp.splash }}
+                resizeMode="cover"
+                style={styles.regionBg}
+              >
+                <LinearGradient
+                  colors={["rgba(0,0,0,0.16)", "rgba(0,0,0,0.68)", `${r.bgDeep}F6`]}
+                  locations={[0, 0.54, 1]}
+                  style={styles.regionShade}
+                >
+                  <View style={styles.regionTopRow}>
+                    <View style={styles.swatchRow}>
+                      {r.swatches.map((hex, i) => (
+                        <HexSwatch key={i} size={8} color={hex} />
+                      ))}
+                    </View>
+                    {active ? (
+                      <SlantedPill
+                        fill={r.primary}
+                        borderColor={r.primary}
+                        contentStyle={{ paddingVertical: 1.5, paddingHorizontal: 7 }}
+                      >
+                        <Text style={styles.activeTagText}>ACTIVE</Text>
+                      </SlantedPill>
+                    ) : null}
+                  </View>
+
+                  <View>
+                    <Text style={[styles.regionName, active && { color: r.primary }]} numberOfLines={1}>
+                      {r.name.toUpperCase()}
+                    </Text>
+                    <Text style={styles.regionSub} numberOfLines={1}>
+                      {r.subtitle}
+                    </Text>
+                  </View>
+                </LinearGradient>
+              </ImageBackground>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* 3. Champion Splash Selector for active region */}
+      <View style={[styles.sectionHeadRow, { marginTop: 18 }]}>
+        <DiamondDot size={6} color={theme.accent} />
+        <Text style={styles.sectionLabel}>
+          ẢNH NỀN TƯỚNG · {theme.name.toUpperCase()} ({activeChamp.name.toUpperCase()})
+        </Text>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.champStrip}
+      >
+        {(theme.champions || []).map((c) => {
+          const selected = c.key === activeChamp.key;
+          return (
+            <TouchableOpacity
+              key={c.key}
+              onPress={() => handlePickChampion(c.key)}
+              activeOpacity={0.82}
+              style={[
+                styles.champChip,
+                {
+                  borderColor: selected ? theme.primary : theme.borderSubtle,
+                  borderWidth: selected ? 1.5 : 1,
+                },
+              ]}
+            >
+              <ImageBackground
+                source={{ uri: champSplashUrl(c.key) }}
+                resizeMode="cover"
+                style={styles.champThumb}
+              >
+                <LinearGradient
+                  colors={["transparent", "rgba(0,0,0,0.88)"]}
+                  style={styles.champShade}
+                >
+                  <Text style={[styles.champLabel, selected && { color: theme.primary }]} numberOfLines={1}>
+                    {c.name}
+                  </Text>
+                </LinearGradient>
+              </ImageBackground>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* 4. Vanguard Protection & Haptics */}
+      <View style={[styles.sectionHeadRow, { marginTop: 20 }]}>
+        <DiamondDot size={6} color="#10B981" />
+        <Text style={styles.sectionLabel}>CHỐNG VANGUARD (VAN 185) & RUNG HAPTIC</Text>
+      </View>
+      <ChamferCard
+        chamfer={12}
+        fillTop={theme.surface2}
+        fillBottom={theme.surface}
+        borderColor={theme.borderSubtle}
+        contentStyle={styles.cardPad}
+      >
+        <View style={styles.toggleRow}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={styles.toggleTitle}>Tự ngắt XMPP khi PC vào trận</Text>
+            <Text style={styles.toggleSub}>
+              Phát hiện tài khoản đang chơi LoL trên PC sẽ tự đóng kết nối iPhone để tuyệt đối tránh VAN 185.
+            </Text>
+          </View>
+          <Switch
+            value={settings.autoGuardOnPcPlay}
+            onValueChange={(v) => onUpdateSettings({ autoGuardOnPcPlay: v })}
+            trackColor={{ false: "#1E293B", true: theme.primary }}
+            thumbColor="#F8FAFC"
+          />
         </View>
 
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-          {/* 12 Runeterra Region Splash Gallery */}
-          <Text style={styles.sectionLabel}>12 VÙNG ĐẤT RUNETERRA (ĐỒNG BỘ DESKTOP V2)</Text>
-          <View style={styles.regionGrid}>
-            {REGION_LIST.map((r) => {
-              const active = r.id === settings.themeId;
-              const previewChamp = getRegionChampion(r, settings.regionChamps);
-              return (
-                <TouchableOpacity
-                  key={r.id}
-                  onPress={() => onUpdateSettings({ themeId: r.id })}
-                  activeOpacity={0.82}
-                  style={[
-                    styles.regionCard,
-                    {
-                      borderColor: active ? r.primary : r.borderSubtle,
-                      borderWidth: active ? 1.5 : 1,
-                    },
-                  ]}
-                >
-                  <ImageBackground
-                    source={{ uri: previewChamp.splash }}
-                    resizeMode="cover"
-                    style={styles.regionBg}
-                  >
-                    <LinearGradient
-                      colors={["rgba(0,0,0,0.18)", "rgba(0,0,0,0.68)", `${r.bgDeep}F5`]}
-                      locations={[0, 0.55, 1]}
-                      style={styles.regionShade}
-                    >
-                      <View style={styles.regionTopRow}>
-                        <View style={styles.swatchRow}>
-                          {r.swatches.map((hex, i) => (
-                            <View key={i} style={[styles.swatchDot, { backgroundColor: hex }]} />
-                          ))}
-                        </View>
-                        {active ? (
-                          <View style={[styles.activeTag, { backgroundColor: r.primary }]}>
-                            <Text style={styles.activeTagText}>ĐANG DÙNG</Text>
-                          </View>
-                        ) : null}
-                      </View>
+        <View style={[styles.divider, { backgroundColor: "rgba(255,255,255,0.08)" }]} />
 
-                      <View>
-                        <Text style={[styles.regionName, active && { color: r.primary }]} numberOfLines={1}>
-                          {r.name}
-                        </Text>
-                        <Text style={styles.regionSub} numberOfLines={1}>
-                          {r.subtitle}
-                        </Text>
-                      </View>
-                    </LinearGradient>
-                  </ImageBackground>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Champion Splash Picker for active region */}
-          <Text style={styles.sectionLabel}>ẢNH NỀN TƯỚNG ({theme.name.toUpperCase()})</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.champStrip}
-          >
-            {theme.champions.map((c) => {
-              const isSelected = c.key === activeChamp.key;
-              return (
-                <TouchableOpacity
-                  key={c.key}
-                  onPress={() => handlePickChampion(c.key)}
-                  activeOpacity={0.8}
-                  style={[
-                    styles.champChip,
-                    {
-                      borderColor: isSelected ? theme.primary : theme.borderSubtle,
-                      borderWidth: isSelected ? 1.5 : 1,
-                    },
-                  ]}
-                >
-                  <ImageBackground
-                    source={{ uri: champSplashUrl(c.key) }}
-                    resizeMode="cover"
-                    style={styles.champChipBg}
-                  >
-                    <LinearGradient
-                      colors={["transparent", "rgba(0,0,0,0.85)"]}
-                      style={styles.champChipShade}
-                    >
-                      <Text
-                        style={[styles.champChipName, isSelected && { color: theme.primary }]}
-                        numberOfLines={1}
-                      >
-                        {c.name}
-                      </Text>
-                    </LinearGradient>
-                  </ImageBackground>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          {/* Account Card */}
-          <Text style={styles.sectionLabel}>TÀI KHOẢN RIOT GAMES</Text>
-          <View style={[styles.card, { backgroundColor: theme.surfaceSolid, borderColor: theme.border }]}>
-            <Text style={styles.acctName}>{selfAccount || "Chưa đăng nhập"}</Text>
-            <Text style={styles.acctSub}>
-              {isSignedIn
-                ? "Kết nối trực tiếp từ iPhone (Không server) · Ẩn danh hoàn toàn"
-                : "Đăng nhập Riot OAuth trực tiếp trên iPhone — không qua server trung gian"}
+        <View style={styles.toggleRow}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={styles.toggleTitle}>Rung Haptic khi Watchlist ★ online</Text>
+            <Text style={styles.toggleSub}>
+              Rung nhẹ + hiện thông báo ngay khi bạn bè ghim sao vừa online hoặc vào trận.
             </Text>
-            <View style={styles.acctBtns}>
-              <TouchableOpacity
-                onPress={() => {
-                  onClose();
-                  onLogin();
-                }}
-                style={[styles.btnPrimary, { backgroundColor: theme.primary }]}
-              >
-                <Ionicons name="log-in-outline" size={16} color="#05080F" />
-                <Text style={styles.btnPrimaryText}>
-                  {isSignedIn ? "Đổi tài khoản" : "Đăng nhập Riot"}
-                </Text>
-              </TouchableOpacity>
-
-              {isSignedIn ? (
-                <TouchableOpacity
-                  onPress={() => {
-                    onClose();
-                    onLogout();
-                  }}
-                  style={styles.btnDanger}
-                >
-                  <Ionicons name="log-out-outline" size={16} color="#FB7185" />
-                  <Text style={styles.btnDangerText}>Đăng xuất</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
           </View>
+          <Switch
+            value={settings.hapticsEnabled}
+            onValueChange={(v) => onUpdateSettings({ hapticsEnabled: v })}
+            trackColor={{ false: "#1E293B", true: theme.primary }}
+            thumbColor="#F8FAFC"
+          />
+        </View>
+      </ChamferCard>
 
-          {/* VAN 185 & Haptics */}
-          <Text style={styles.sectionLabel}>BẢO VỆ VANGUARD (VAN 185)</Text>
-          <View style={[styles.card, { backgroundColor: theme.surfaceSolid, borderColor: theme.border }]}>
-            <View style={styles.toggleRow}>
-              <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.toggleTitle}>Tự ngắt khi nick đang chơi trên PC</Text>
-                <Text style={styles.toggleSub}>
-                  Tự đóng XMPP trên iPhone ngay khi phát hiện bạn đang mở LoL trên PC để tránh VAN 185.
-                </Text>
-              </View>
-              <Switch
-                value={settings.autoGuardOnPcPlay}
-                onValueChange={(v) => onUpdateSettings({ autoGuardOnPcPlay: v })}
-                trackColor={{ false: "#1E293B", true: theme.primary }}
-                thumbColor="#F8FAFC"
-              />
-            </View>
-
-            <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
-
-            <View style={styles.toggleRow}>
-              <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.toggleTitle}>Rung Haptic khi Watchlist ★ online</Text>
-                <Text style={styles.toggleSub}>
-                  Rung nhẹ + hiện banner thông báo ngay khi bạn bè ghim sao vào game hoặc vừa online.
-                </Text>
-              </View>
-              <Switch
-                value={settings.hapticsEnabled}
-                onValueChange={(v) => onUpdateSettings({ hapticsEnabled: v })}
-                trackColor={{ false: "#1E293B", true: theme.primary }}
-                thumbColor="#F8FAFC"
-              />
-            </View>
-          </View>
-
-          <Text style={styles.footnote}>
-            LOL TRACKER MOBILE · V2 HEXTECH OBSIDIAN EDITION{"\n"}
-            Standalone iOS Foreground · 0 Server · Tự đóng socket khi ẩn app
-          </Text>
-        </ScrollView>
-        </SafeAreaView>
-      </SafeAreaProvider>
-    </Modal>
+      <Text style={styles.footnote}>
+        LOL TRACKER MOBILE · RUNETERRA PRO HUD V2{"\n"}
+        Standalone iOS Foreground · 0 Server · Auto-disconnect in background
+      </Text>
+    </ScrollView>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: {
+  body: { paddingHorizontal: 12, paddingTop: 12 },
+  sectionHeadRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-  },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 9 },
-  headerEmblem: {
-    width: 26,
-    height: 26,
-    borderRadius: 2,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: { color: "#F8FAFC", fontSize: 12.5, fontWeight: "900", letterSpacing: 1.4 },
-  closeBtn: { padding: 4 },
-  body: { padding: 14, paddingBottom: 42 },
-  sectionLabel: {
-    color: "#94A3B8",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.5,
+    gap: 7,
     marginBottom: 9,
-    marginTop: 16,
+  },
+  sectionLabel: {
+    fontFamily: FONTS.display,
+    color: "#94A3B8",
+    fontSize: 10.5,
+    letterSpacing: 1.3,
   },
   regionGrid: {
     flexDirection: "row",
@@ -272,9 +274,8 @@ const styles = StyleSheet.create({
     rowGap: 9,
   },
   regionCard: {
-    width: "48.8%",
-    height: 92,
-    borderRadius: 2,
+    width: "48.6%",
+    height: 88,
     overflow: "hidden",
   },
   regionBg: {
@@ -290,100 +291,104 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  swatchRow: { flexDirection: "row", gap: 4 },
-  swatchDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 1,
-    borderWidth: 0.5,
-    borderColor: "rgba(255,255,255,0.35)",
-  },
-  activeTag: {
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 2,
+  swatchRow: {
+    flexDirection: "row",
+    gap: 5,
+    paddingLeft: 2,
   },
   activeTagText: {
+    fontFamily: FONTS.display,
     color: "#05080F",
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.6,
+    fontSize: 8.5,
+    letterSpacing: 0.8,
   },
   regionName: {
+    fontFamily: FONTS.display,
     color: "#FFFFFF",
     fontSize: 13,
-    fontWeight: "900",
-    letterSpacing: 0.3,
+    letterSpacing: 0.6,
   },
   regionSub: {
+    fontFamily: FONTS.body,
     color: "#CBD5E1",
-    fontSize: 10,
+    fontSize: 9.5,
     marginTop: 1,
   },
   champStrip: {
     gap: 8,
-    paddingRight: 8,
+    paddingVertical: 2,
   },
   champChip: {
-    width: 104,
+    width: 112,
     height: 62,
-    borderRadius: 2,
     overflow: "hidden",
   },
-  champChipBg: {
+  champThumb: {
     flex: 1,
   },
-  champChipShade: {
+  champShade: {
     flex: 1,
     justifyContent: "flex-end",
-    padding: 6,
+    paddingHorizontal: 7,
+    paddingBottom: 5,
   },
-  champChipName: {
+  champLabel: {
+    fontFamily: FONTS.display,
     color: "#F8FAFC",
     fontSize: 11,
-    fontWeight: "800",
+    letterSpacing: 0.4,
   },
-  card: {
-    borderWidth: 1,
-    borderRadius: 2,
+  cardPad: {
     padding: 14,
   },
-  acctName: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
-  acctSub: { color: "#94A3B8", fontSize: 12, marginTop: 3, lineHeight: 17 },
-  acctBtns: { flexDirection: "row", gap: 10, marginTop: 14 },
-  btnPrimary: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 2,
-  },
-  btnPrimaryText: { color: "#05080F", fontSize: 12.5, fontWeight: "900", letterSpacing: 0.5 },
-  btnDanger: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: "rgba(244, 63, 94, 0.45)",
-    backgroundColor: "rgba(244, 63, 94, 0.10)",
-  },
-  btnDangerText: { color: "#FB7185", fontSize: 12.5, fontWeight: "800" },
-  toggleRow: { flexDirection: "row", alignItems: "center" },
-  toggleTitle: { color: "#F1F5F9", fontSize: 13.5, fontWeight: "700" },
-  toggleSub: { color: "#94A3B8", fontSize: 11.5, marginTop: 3, lineHeight: 16 },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: 12 },
-  footnote: {
-    color: "#64748B",
-    fontSize: 10.5,
-    textAlign: "center",
-    marginTop: 26,
-    lineHeight: 17,
+  accountRow: { flexDirection: "row", alignItems: "center" },
+  accountName: {
+    fontFamily: FONTS.display,
+    color: "#F8FAFC",
+    fontSize: 16,
     letterSpacing: 0.4,
+  },
+  accountSub: {
+    fontFamily: FONTS.body,
+    color: "#94A3B8",
+    fontSize: 11.5,
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  btnRow: { flexDirection: "row", gap: 10, marginTop: 13 },
+  modalBtnInner: { paddingVertical: 9, paddingHorizontal: 10 },
+  primaryBtnText: {
+    fontFamily: FONTS.display,
+    color: "#05080F",
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
+  dangerBtnText: {
+    fontFamily: FONTS.display,
+    color: "#FB7185",
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
+  toggleRow: { flexDirection: "row", alignItems: "center" },
+  toggleTitle: {
+    fontFamily: FONTS.bodyBold,
+    color: "#F8FAFC",
+    fontSize: 13.5,
+  },
+  toggleSub: {
+    fontFamily: FONTS.body,
+    color: "#94A3B8",
+    fontSize: 11.5,
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  divider: { height: 1, marginVertical: 13 },
+  footnote: {
+    fontFamily: FONTS.mono,
+    color: "#64748B",
+    fontSize: 10,
+    textAlign: "center",
+    marginTop: 22,
+    lineHeight: 16,
   },
 });

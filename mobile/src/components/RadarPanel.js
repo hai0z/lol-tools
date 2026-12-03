@@ -1,380 +1,359 @@
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
+import { FONTS } from "../theme/typography";
+import { ChamferCard, DiamondDot } from "./HextechPrimitives";
 
-// Mobile V2 evolution of Desktop's Unified Friend Radar Panel (#dash-radar-card).
-// Combines live telemetry (Online, In-Game + queue breakdown, Watchlist) with a
-// proportional in-game/idle activity waist bar inside sharp frosted obsidian glass.
-export function RadarPanel({ theme, counts, activeFilter, onSelectFilter, regionName, champName }) {
+// Exact 1-to-1 Mobile port of Desktop V2's Unified 2x2 Hextech Friend Radar Panel (#dash-radar-card):
+// - Row 1: ĐANG ONLINE (big 34px Chakra Petch) | ĐANG TRONG TRẬN (big 34px crimson + queue breakdown)
+// - Waist Band: Proportional dual-segment In-Game / Idle bar with live diamond legend
+// - Row 2: ĐANG THEO DÕI (Watchlist ★) | GẦN NHẤT › (Latest event clock -> opens Live Feed)
+export const RadarPanel = React.memo(function RadarPanel({
+  theme,
+  counts,
+  activeFilter,
+  latestEventClock,
+  eventCount,
+  onSelectFilter,
+  onOpenFeed,
+}) {
   const totalOnline = counts.online;
   const ingame = counts.ingame;
   const idle = Math.max(0, totalOnline - ingame);
   const ingamePct = totalOnline > 0 ? Math.round((ingame / totalOnline) * 100) : 0;
+
   const onlinePctStr =
     counts.total > 0 && totalOnline > 0
       ? `${((totalOnline / counts.total) * 100).toFixed(totalOnline / counts.total >= 0.1 ? 0 : 1)}% danh sách`
       : counts.total > 0
-        ? "Chưa ai online"
-        : "Đang đồng bộ";
+        ? "Chưa có ai online"
+        : "Đang đồng bộ roster";
 
   return (
-    <View style={[styles.outer, { borderColor: theme.border }]}>
-      <BlurView intensity={34} tint="dark" style={[styles.blurInner, { backgroundColor: theme.surface }]}>
-        {/* Top specular Hextech accent hairline */}
-        <LinearGradient
-          colors={[theme.primary, theme.accent, "transparent"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.topBeam}
-        />
-
-        {/* Subtle Hextech corner brackets */}
-        <View style={[styles.cornerTL, { borderColor: theme.primary }]} pointerEvents="none" />
-        <View style={[styles.cornerBR, { borderColor: theme.accent }]} pointerEvents="none" />
-
-        {/* Header strip */}
-        <View style={[styles.headRow, { borderBottomColor: theme.borderSubtle }]}>
-          <View style={styles.headLeft}>
-            <View
-              style={[
-                styles.liveDot,
-                { backgroundColor: totalOnline > 0 ? "#10B981" : "#475569" },
-              ]}
-            />
-            <Text style={styles.headTitle}>RADAR BẠN BÈ</Text>
-          </View>
-          <View style={styles.headRight}>
-            <Text style={[styles.headRegion, { color: theme.primary }]} numberOfLines={1}>
-              {regionName} · {champName}
-            </Text>
-            <View style={[styles.countChip, { borderColor: theme.borderSubtle }]}>
-              <Text style={styles.countChipText}>{counts.total} BẠN</Text>
-            </View>
-          </View>
+    <ChamferCard
+      chamfer={13}
+      bevelBg={theme.bgDeep}
+      fillTop={theme.surface2}
+      fillBottom={theme.surface}
+      borderColor={theme.border}
+      topBeamColors={[theme.primary, theme.accent]}
+      cornerAccentColor={theme.primary}
+    >
+      {/* Header Strip */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Ionicons name="radio" size={14} color={theme.primary} />
+          <Text style={styles.headerTitle}>RADAR BẠN BÈ</Text>
         </View>
-
-        {/* 3 Hairline-divided KPI columns */}
-        <View style={styles.grid}>
-          <TouchableOpacity
-            onPress={() => onSelectFilter("online")}
-            activeOpacity={0.75}
-            style={[
-              styles.cell,
-              activeFilter === "online" && { backgroundColor: theme.primarySoft },
-            ]}
-          >
-            <View style={styles.cellLabelRow}>
-              <View style={[styles.miniDot, { backgroundColor: "#10B981" }]} />
-              <Text style={styles.cellLabel}>ONLINE</Text>
-            </View>
-            <View style={styles.valRow}>
-              <Text style={styles.valNum}>{totalOnline}</Text>
-              {counts.total > 0 ? <Text style={styles.valDenom}>/{counts.total}</Text> : null}
-            </View>
-            <Text style={styles.cellSub} numberOfLines={1}>
-              {onlinePctStr}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={[styles.vSep, { backgroundColor: theme.borderSubtle }]} />
-
-          <TouchableOpacity
-            onPress={() => onSelectFilter("ingame")}
-            activeOpacity={0.75}
-            style={[
-              styles.cell,
-              activeFilter === "ingame" && { backgroundColor: "rgba(244, 63, 94, 0.14)" },
-            ]}
-          >
-            <View style={styles.cellLabelRow}>
-              <View style={[styles.miniDot, { backgroundColor: "#F43F5E" }]} />
-              <Text style={styles.cellLabel}>IN-GAME</Text>
-            </View>
-            <View style={styles.valRow}>
-              <Text style={[styles.valNum, ingame > 0 && { color: "#FB7185" }]}>{ingame}</Text>
-              {totalOnline > 0 ? (
-                <Text style={[styles.valPct, { color: "#FB7185" }]}>{ingamePct}%</Text>
-              ) : null}
-            </View>
-            <Text style={styles.cellSub} numberOfLines={1}>
-              {counts.ingameQueueText}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={[styles.vSep, { backgroundColor: theme.borderSubtle }]} />
-
-          <TouchableOpacity
-            onPress={() => onSelectFilter("watched")}
-            activeOpacity={0.75}
-            style={[
-              styles.cell,
-              activeFilter === "watched" && { backgroundColor: "rgba(250, 204, 21, 0.13)" },
-            ]}
-          >
-            <View style={styles.cellLabelRow}>
-              <Ionicons name="star" size={9} color="#FACC15" />
-              <Text style={styles.cellLabel}>WATCHLIST</Text>
-            </View>
-            <View style={styles.valRow}>
-              <Text
-                style={[
-                  styles.valNum,
-                  counts.watchedOnline > 0 && { color: "#FACC15" },
-                ]}
-              >
-                {counts.watchedOnline}
-              </Text>
-              <Text style={styles.valDenom}>/{counts.watchedTotal}</Text>
-            </View>
-            <Text style={styles.cellSub} numberOfLines={1}>
-              {counts.watchedSummary}
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.headerRight}>
+          <DiamondDot size={6} color={totalOnline > 0 ? "#10B981" : "#475569"} />
+          <Text style={styles.headerMeta}>{counts.total} bạn bè</Text>
         </View>
+      </View>
 
-        {/* Proportional live Activity Waist Bar */}
-        <View style={[styles.waist, { borderTopColor: theme.borderSubtle }]}>
-          <View style={styles.waistLegendRow}>
-            <View style={styles.waistLegendLeft}>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendSwatch, { backgroundColor: "#F43F5E" }]} />
-                <Text style={styles.legendText}>{ingame} đang đánh</Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendSwatch, { backgroundColor: "#10B981" }]} />
-                <Text style={styles.legendText}>{idle} ngoài trận</Text>
-              </View>
-            </View>
-            <Text style={[styles.waistRatio, { color: ingame > 0 ? "#FB7185" : "#64748B" }]}>
-              {totalOnline > 0 ? `${ingamePct}% IN-GAME` : "CHỜ HOẠT ĐỘNG"}
-            </Text>
+      {/* Primary Row: ĐANG ONLINE | ĐANG TRONG TRẬN */}
+      <View style={styles.row}>
+        <TouchableOpacity
+          onPress={() => onSelectFilter("online")}
+          activeOpacity={0.75}
+          style={[
+            styles.cell,
+            styles.cellRightBorder,
+            activeFilter === "online" && { backgroundColor: theme.primarySoft },
+          ]}
+        >
+          {activeFilter === "online" ? (
+            <View style={[styles.activeTopBar, { backgroundColor: "#10B981" }]} />
+          ) : null}
+          <View style={styles.labelRow}>
+            <DiamondDot size={6} color="#10B981" />
+            <Text style={styles.cellLabel}>ĐANG ONLINE</Text>
           </View>
+          <View style={styles.valRow}>
+            <Text style={styles.valBig}>{totalOnline}</Text>
+            {counts.total > 0 ? <Text style={styles.valDenom}>/{counts.total}</Text> : null}
+          </View>
+          <Text style={styles.cellSub} numberOfLines={1}>
+            {onlinePctStr}
+          </Text>
+        </TouchableOpacity>
 
-          <View style={styles.barTrack}>
+        <TouchableOpacity
+          onPress={() => onSelectFilter("ingame")}
+          activeOpacity={0.75}
+          style={[
+            styles.cell,
+            activeFilter === "ingame" && { backgroundColor: "rgba(244, 63, 94, 0.14)" },
+          ]}
+        >
+          {activeFilter === "ingame" ? (
+            <View style={[styles.activeTopBar, { backgroundColor: "#F43F5E" }]} />
+          ) : null}
+          <View style={styles.labelRow}>
+            <DiamondDot size={6} color="#F43F5E" />
+            <Text style={styles.cellLabel}>ĐANG TRONG TRẬN</Text>
+          </View>
+          <View style={styles.valRow}>
+            <Text style={[styles.valBig, ingame > 0 && { color: "#FB7185" }]}>{ingame}</Text>
             {totalOnline > 0 ? (
-              <>
-                {ingame > 0 ? (
-                  <LinearGradient
-                    colors={["#F43F5E", "#FB7185"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={[styles.barSeg, { flex: ingame }]}
-                  />
-                ) : null}
-                {ingame > 0 && idle > 0 ? <View style={styles.barGap} /> : null}
-                {idle > 0 ? (
-                  <LinearGradient
-                    colors={["#059669", "#34D399"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={[styles.barSeg, { flex: idle }]}
-                  />
-                ) : null}
-              </>
+              <Text style={[styles.valDenom, ingame > 0 && { color: "#FB7185" }]}>
+                {ingamePct}%
+              </Text>
             ) : null}
           </View>
+          <Text style={styles.cellSub} numberOfLines={1}>
+            {counts.ingameQueueText}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Unified Proportional Activity Waist Band */}
+      <View style={styles.waistBand}>
+        <View style={styles.waistHead}>
+          <View style={styles.waistLegend}>
+            <View style={styles.legendItem}>
+              <DiamondDot size={5} color="#F43F5E" />
+              <Text style={styles.legendText}>{ingame} đang đánh</Text>
+            </View>
+            <Text style={styles.legendSep}>·</Text>
+            <View style={styles.legendItem}>
+              <DiamondDot size={5} color="#10B981" />
+              <Text style={styles.legendText}>{idle} ngoài trận</Text>
+            </View>
+          </View>
+          <Text style={[styles.waistPct, ingame > 0 && { color: "#FB7185" }]}>
+            {totalOnline > 0 ? `${ingamePct}% in-game` : "0% in-game"}
+          </Text>
         </View>
-      </BlurView>
-    </View>
+
+        <View style={styles.track}>
+          {totalOnline > 0 ? (
+            <>
+              {ingame > 0 ? (
+                <LinearGradient
+                  colors={["#F43F5E", "#FB7185"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[styles.trackSeg, { flex: ingame }]}
+                />
+              ) : null}
+              {ingame > 0 && idle > 0 ? <View style={styles.trackGap} /> : null}
+              {idle > 0 ? (
+                <LinearGradient
+                  colors={["#059669", "#34D399"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[styles.trackSeg, { flex: idle }]}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </View>
+      </View>
+
+      {/* Secondary Row: ĐANG THEO DÕI | GẦN NHẤT › */}
+      <View style={styles.row}>
+        <TouchableOpacity
+          onPress={() => onSelectFilter("watched")}
+          activeOpacity={0.75}
+          style={[
+            styles.cell,
+            styles.cellSecondary,
+            styles.cellRightBorder,
+            activeFilter === "watched" && { backgroundColor: "rgba(250, 204, 21, 0.13)" },
+          ]}
+        >
+          {activeFilter === "watched" ? (
+            <View style={[styles.activeTopBar, { backgroundColor: "#FACC15" }]} />
+          ) : null}
+          <View style={styles.labelRow}>
+            <DiamondDot size={6} color="#FACC15" />
+            <Text style={styles.cellLabel}>ĐANG THEO DÕI</Text>
+          </View>
+          <View style={styles.valRow}>
+            <Text style={[styles.valMed, counts.watchedOnline > 0 && { color: "#FACC15" }]}>
+              {counts.watchedOnline}
+            </Text>
+            <Text style={styles.valDenom}>/ {counts.watchedTotal}</Text>
+          </View>
+          <Text style={styles.cellSub} numberOfLines={1}>
+            {counts.watchedSummary}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onOpenFeed}
+          activeOpacity={0.75}
+          style={[styles.cell, styles.cellSecondary]}
+        >
+          <View style={styles.labelRow}>
+            <DiamondDot size={6} color={theme.primary} />
+            <Text style={styles.cellLabel}>GẦN NHẤT</Text>
+            <Ionicons name="chevron-forward" size={12} color="#64748B" style={{ marginLeft: "auto" }} />
+          </View>
+          <View style={styles.valRow}>
+            <Text style={styles.valMed}>{latestEventClock || "—"}</Text>
+          </View>
+          <Text style={styles.cellSub} numberOfLines={1}>
+            <Text style={{ fontFamily: FONTS.bodySemi, color: "#E2E8F0" }}>{eventCount}</Text> sự kiện phiên này
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </ChamferCard>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  outer: {
-    borderWidth: 1,
-    borderRadius: 2,
-    overflow: "hidden",
-    position: "relative",
-  },
-  blurInner: {
-    position: "relative",
-  },
-  topBeam: {
-    height: 1.5,
-    width: "100%",
-  },
-  cornerTL: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: 10,
-    height: 10,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-    zIndex: 3,
-  },
-  cornerBR: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    width: 10,
-    height: 10,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
-    zIndex: 3,
-  },
-  headRow: {
+  header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    height: 40,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255,255,255,0.08)",
   },
-  headLeft: {
+  headerLeft: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
   },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  headTitle: {
+  headerTitle: {
+    fontFamily: FONTS.display,
     color: "#F8FAFC",
-    fontSize: 10.5,
-    fontWeight: "900",
-    letterSpacing: 1.8,
+    fontSize: 12,
+    letterSpacing: 1.4,
   },
-  headRight: {
+  headerRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    flexShrink: 1,
   },
-  headRegion: {
-    fontSize: 10.5,
-    fontWeight: "700",
-    letterSpacing: 0.4,
-    flexShrink: 1,
-  },
-  countChip: {
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 2,
-    backgroundColor: "rgba(255,255,255,0.03)",
-  },
-  countChipText: {
+  headerMeta: {
+    fontFamily: FONTS.mono,
     color: "#94A3B8",
-    fontSize: 9.5,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    fontVariant: ["tabular-nums"],
+    fontSize: 11,
   },
-  grid: {
+  row: {
     flexDirection: "row",
     alignItems: "stretch",
   },
   cell: {
     flex: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
     minWidth: 0,
+    position: "relative",
+    gap: 5,
   },
-  vSep: {
-    width: StyleSheet.hairlineWidth,
-    marginVertical: 8,
+  cellSecondary: {
+    paddingVertical: 11,
   },
-  cellLabelRow: {
+  cellRightBorder: {
+    borderRightWidth: 1,
+    borderRightColor: "rgba(255,255,255,0.07)",
+  },
+  activeTopBar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2,
+  },
+  labelRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-  },
-  miniDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
+    gap: 6,
   },
   cellLabel: {
-    color: "#94A3B8",
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.1,
+    fontFamily: FONTS.display,
+    color: "rgba(226, 232, 240, 0.65)",
+    fontSize: 10,
+    letterSpacing: 0.9,
   },
   valRow: {
     flexDirection: "row",
     alignItems: "baseline",
-    gap: 3,
-    marginTop: 4,
+    gap: 6,
+    marginTop: 1,
   },
-  valNum: {
+  valBig: {
+    fontFamily: FONTS.display,
     color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "900",
-    fontVariant: ["tabular-nums"],
-    letterSpacing: -0.5,
+    fontSize: 33,
+    lineHeight: 36,
+    letterSpacing: -0.6,
+  },
+  valMed: {
+    fontFamily: FONTS.display,
+    color: "#FFFFFF",
+    fontSize: 25,
+    lineHeight: 28,
+    letterSpacing: -0.3,
   },
   valDenom: {
-    color: "#64748B",
-    fontSize: 11,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
-  },
-  valPct: {
-    fontSize: 10.5,
-    fontWeight: "800",
-    fontVariant: ["tabular-nums"],
-    marginLeft: 2,
+    fontFamily: FONTS.monoSemi,
+    color: "rgba(203, 213, 225, 0.48)",
+    fontSize: 12.5,
   },
   cellSub: {
-    color: "#94A3B8",
-    fontSize: 10.5,
-    marginTop: 3,
+    fontFamily: FONTS.body,
+    color: "rgba(203, 213, 225, 0.56)",
+    fontSize: 11,
+    lineHeight: 15,
   },
-  waist: {
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 6,
+  waistBand: {
+    paddingHorizontal: 15,
+    paddingTop: 9,
+    paddingBottom: 11,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "rgba(255,255,255,0.07)",
+    backgroundColor: "rgba(0, 0, 0, 0.30)",
+    gap: 7,
   },
-  waistLegendRow: {
+  waistHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
-  waistLegendLeft: {
+  waistLegend: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 7,
   },
   legendItem: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
   },
-  legendSwatch: {
-    width: 7,
-    height: 3,
-    borderRadius: 1,
-  },
   legendText: {
-    color: "#CBD5E1",
+    fontFamily: FONTS.bodyMed,
+    color: "rgba(226, 232, 240, 0.72)",
+    fontSize: 11,
+  },
+  legendSep: {
+    color: "rgba(255,255,255,0.28)",
+    fontSize: 12,
+  },
+  waistPct: {
+    fontFamily: FONTS.monoSemi,
+    color: "rgba(203, 213, 225, 0.55)",
     fontSize: 10.5,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
   },
-  waistRatio: {
-    fontSize: 9.5,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    fontVariant: ["tabular-nums"],
-  },
-  barTrack: {
+  track: {
     height: 4,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: "rgba(255, 255, 255, 0.09)",
     flexDirection: "row",
     overflow: "hidden",
   },
-  barSeg: {
+  trackSeg: {
     height: "100%",
   },
-  barGap: {
+  trackGap: {
     width: 2,
-    backgroundColor: "rgba(0,0,0,0.7)",
+    backgroundColor: "rgba(0,0,0,0.8)",
   },
 });

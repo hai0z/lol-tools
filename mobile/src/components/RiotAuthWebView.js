@@ -11,6 +11,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
 import { AUTHORIZE_URL, REDIRECT_URI, parseTokenFromRedirect } from "../riot/rso";
+import { FONTS } from "../theme/typography";
 
 // Interactive Riot Sign-In Modal backed by iOS WKWebView (sharedCookiesEnabled).
 // User signs in once (tick "Stay signed in"), and WKHTTPCookieStore preserves the
@@ -58,7 +59,7 @@ export function RiotLoginModal({ visible, theme, onSuccess, onCancel }) {
           <View style={[styles.tipBar, { backgroundColor: theme.primarySoft, borderBottomColor: theme.borderSubtle }]}>
             <Ionicons name="information-circle-outline" size={15} color={theme.primary} />
             <Text style={styles.tipText}>
-              Tích <Text style={{ fontWeight: "700", color: "#F8FAFC" }}>Stay signed in</Text> để lần sau mở app tự kết nối không cần đăng nhập lại.
+              Tích <Text style={{ fontFamily: FONTS.bodyBold, color: "#F8FAFC" }}>Stay signed in</Text> để lần sau mở app tự kết nối không cần đăng nhập lại.
             </Text>
           </View>
 
@@ -203,9 +204,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   modalTitle: {
+    fontFamily: FONTS.display,
     color: "#F8FAFC",
-    fontSize: 12.5,
-    fontWeight: "900",
+    fontSize: 13.5,
     letterSpacing: 1.3,
   },
   closeBtn: {
@@ -220,10 +221,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   tipText: {
+    fontFamily: FONTS.body,
     flex: 1,
     color: "#CBD5E1",
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -232,6 +234,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   loadingText: {
+    fontFamily: FONTS.bodyMed,
     color: "#94A3B8",
     fontSize: 13,
   },

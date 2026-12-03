@@ -19,7 +19,15 @@ Phiên bản di động **độc lập hoàn toàn (không cần server)** dành
 
 ## Cách build & cài lên iPhone MIỄN PHÍ (\$0) từ Windows (Không cần Mac · Không cần Apple Dev)
 
-Repo đã được cấu hình sẵn workflow GitHub Actions [build-ios-ipa.yml](../.github/workflows/build-ios-ipa.yml) chạy máy Mac ảo miễn phí của GitHub (`macos-15` với Xcode 26.3 mặc định, có thể chọn dự phòng `macos-15-intel` nếu cụm arm64 đang đông, hoặc `macos-26`) để xuất sẵn file **`LoLTracker-unsigned.ipa`**.
+### Cách 1 (Nhanh nhất · Khuyên dùng): Build bằng Codemagic (Miễn phí 500 phút/tháng trên Mac mini M2)
+Repo đã có sẵn file [codemagic.yaml](../codemagic.yaml) ở thư mục gốc:
+1. Push `codemagic.yaml` lên GitHub.
+2. Vào https://codemagic.io → đăng nhập bằng tài khoản **GitHub** → **Add application** → chọn repo `hai0z/lol-tools` → chọn **React Native** / **codemagic.yaml**.
+3. Chọn workflow **`LoL Tracker Mobile — Unsigned iOS IPA (arm64)`** → bấm **Start new build** (nhánh `main`).
+4. Sau ~6–9 phút chạy xong, tải trực tiếp file **`LoLTracker-unsigned.ipa`** ngay mục **Artifacts** bên trái!
+
+### Cách 2 (Dự phòng): Build bằng GitHub Actions
+Repo cũng có sẵn workflow [build-ios-ipa.yml](../.github/workflows/build-ios-ipa.yml) chạy máy Mac ảo miễn phí của GitHub (`macos-15` với Xcode 26.3 mặc định, có thể chọn dự phòng `macos-15-intel` nếu cụm arm64 đang đông, hoặc `macos-26`) để xuất sẵn file **`LoLTracker-unsigned.ipa`**.
 
 ### Bước 1 — Push thư mục `mobile/` và workflow lên GitHub
 *(Chỉ add đúng thư mục `mobile/` và file workflow để không đẩy nhầm file cấu hình/token cá nhân)*:

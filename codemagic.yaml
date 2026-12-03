@@ -1,0 +1,188 @@
+workflows:
+  ios-unsigned-ipa:
+    name: LoL Tracker Mobile — Unsigned iOS IPA (arm64)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+      vars:
+        CI: "1"
+        RCT_NO_LAUNCH_PACKAGER: "1"
+
+    cache:
+      cache_paths:
+        - $HOME/.npm
+        - $HOME/Library/Caches/CocoaPods
+
+    scripts:
+      - name: Check Xcode 26+, Swift & Node environment
+        script: |
+          set -euo pipefail
+          echo "Installed Xcode bundles:"
+          ls -d /Applications/Xcode*.app || true
+          xcodebuild -version
+          swift --version
+          pod --version
+          node -v
+
+          ACTIVE_VER=$(xcodebuild -version | awk '/Xcode/{print $2}')
+          if python3 -c "import sys; v=tuple(int(x) for x in sys.argv[1].split('.')[:2]); sys.exit(0 if v >= (26, 4) else 1)" "$ACTIVE_VER"; then
+            echo "export EXPO_USE_PRECOMPILED_MODULES=1" > /tmp/cm_xcode_env.sh
+            echo "export XCODE_GE_26_4=true" >> /tmp/cm_xcode_env.sh
+          else
+            echo "export EXPO_USE_PRECOMPILED_MODULES=0" > /tmp/cm_xcode_env.sh
+            echo "export XCODE_GE_26_4=false" >> /tmp/cm_xcode_env.sh
+          fi
+          cat /tmp/cm_xcode_env.sh
+
+      - name: Install mobile dependencies
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/mobile"
+          npm ci
+
+      - name: Generate native iOS project (Expo Prebuild)
+        script: |
+          set -euo pipefail
+          source /tmp/cm_xcode_env.sh
+          cd "$CM_BUILD_DIR/mobile"
+          npx expo prebuild --platform ios --clean --no-install
+
+          if [ "${EXPO_USE_PRECOMPILED_MODULES:-1}" = "0" ] && [ -f ios/Podfile ]; then
+            python3 - <<'PY'
+          import re
+          p = "ios/Podfile"
+          s = open(p, "r", encoding="utf-8").read()
+          if "EXPO_USE_PRECOMPILED_MODULES" in s:
+              s = re.sub(r"ENV\['EXPO_USE_PRECOMPILED_MODULES'\]\s*(\|\|)?=\s*['\"]1['\"]", "ENV['EXPO_USE_PRECOMPILED_MODULES'] = '0'", s)
+          else:
+              s = "ENV['EXPO_USE_PRECOMPILED_MODULES'] = '0'\n" + s
+          open(p, "w", encoding="utf-8").write(s)
+          print("Configured ios/Podfile with EXPO_USE_PRECOMPILED_MODULES=0")
+          PY
+          fi
+
+      - name: Install CocoaPods
+        script: |
+          set -euo pipefail
+          source /tmp/cm_xcode_env.sh
+          cd "$CM_BUILD_DIR/mobile/ios"
+          pod install --repo-update
+
+      - name: Harden ExpoModulesJSI build script for unsigned CI
+        script: |
+          set -euo pipefail
+          source /tmp/cm_xcode_env.sh
+          cd "$CM_BUILD_DIR/mobile"
+
+          SCRIPT="node_modules/expo-modules-jsi/apple/scripts/build-xcframework.sh"
+          if [ -f "$SCRIPT" ]; then
+            python3 - "$SCRIPT" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, "r", encoding="utf-8").read()
+          orig = s
+          s = s.replace("    -quiet \\\n", "")
+          if "CODE_SIGNING_ALLOWED=NO" not in s:
+              s = s.replace(
+                  "    BUILD_LIBRARY_FOR_DISTRIBUTION=YES \\\n",
+                  "    BUILD_LIBRARY_FOR_DISTRIBUTION=YES \\\n    CODE_SIGNING_ALLOWED=NO \\\n    CODE_SIGNING_REQUIRED=NO \\\n    CODE_SIGN_IDENTITY=\"\" \\\n",
+              )
+          if s != orig:
+              open(p, "w", encoding="utf-8").write(s)
+              print("Patched", p)
+          PY
+          fi
+
+          PKG="node_modules/expo-modules-jsi/apple/Package.swift"
+          if [ "${XCODE_GE_26_4:-false}" != "true" ] && [ -f "$PKG" ]; then
+            python3 - "$PKG" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, "r", encoding="utf-8").read()
+          orig = s
+          for line in [
+              '          "-Werror", "ImplicitStrongCapture",\n',
+              '          "-Werror", "NoUsage",\n',
+          ]:
+              s = s.replace(line, "")
+          if s != orig:
+              open(p, "w", encoding="utf-8").write(s)
+              print("Stripped Xcode 27 -Werror flags from", p)
+          PY
+          fi
+
+      - name: Build unsigned Release .app (arm64)
+        script: |
+          set -euo pipefail
+          source /tmp/cm_xcode_env.sh
+          mkdir -p "$CM_BUILD_DIR/build"
+          cd "$CM_BUILD_DIR/mobile/ios"
+
+          export NODE_BINARY="$(which node)"
+          WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
+          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | python3 -c "
+          import sys, json
+          schemes = json.load(sys.stdin)['workspace']['schemes']
+          preferred = [s for s in schemes if 'lol' in s.lower() or 'tracker' in s.lower() or 'mobile' in s.lower()]
+          print(preferred[0] if preferred else schemes[0])
+          ")
+          echo "Workspace: $WORKSPACE | Scheme: $SCHEME"
+
+          set +e
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY_NAME="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO \
+            build 2>&1 | tee "$CM_BUILD_DIR/build/xcodebuild.log"
+          BUILD_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo "==================== XCODEBUILD ERROR SUMMARY ===================="
+            grep -nE "error:|BUILD FAILED|The following build commands failed|did not produce" "$CM_BUILD_DIR/build/xcodebuild.log" | tail -n 80 || true
+            echo "=================================================================="
+            exit "$BUILD_STATUS"
+          fi
+
+      - name: Package LoLTracker-unsigned.ipa
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/mobile/ios"
+          APP_PATH=$(find "$PWD/build/Build/Products/Release-iphoneos" -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: Built .app not found!"
+            ls -la "$PWD/build/Build/Products/Release-iphoneos" || true
+            exit 1
+          fi
+          echo "Found app bundle: $APP_PATH"
+          ls -lh "$APP_PATH/main.jsbundle" || ls -la "$APP_PATH"
+
+          STAGE_DIR="$PWD/ipa_stage"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR/Payload"
+          cp -R "$APP_PATH" "$STAGE_DIR/Payload/"
+          rm -rf "$STAGE_DIR/Payload/"*.app/_CodeSignature
+
+          mkdir -p "$CM_BUILD_DIR/build"
+          cd "$STAGE_DIR"
+          zip -r -y "$CM_BUILD_DIR/build/LoLTracker-unsigned.ipa" Payload
+          ls -lh "$CM_BUILD_DIR/build/LoLTracker-unsigned.ipa"
+
+    artifacts:
+      - build/LoLTracker-unsigned.ipa
+      - build/xcodebuild.log

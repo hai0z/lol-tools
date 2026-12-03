@@ -11,7 +11,7 @@ on:
 jobs:
   build-ios-ipa:
     name: Build Unsigned iOS IPA (arm64)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
 
     steps:
@@ -25,9 +25,40 @@ jobs:
           cache: "npm"
           cache-dependency-path: mobile/package-lock.json
 
-      - name: Check Xcode & CocoaPods environment
+      - name: Select Xcode 26.4+ & verify environment
         run: |
+          set -euo pipefail
+          echo "Installed Xcode bundles:"
+          ls -d /Applications/Xcode*.app || true
+
+          # Expo SDK 58 (ExpoModulesJSI, swift-tools-version: 6.2) requires Xcode 26.4+
+          CURRENT_VER=$(xcodebuild -version | awk '/Xcode/{print $2}')
+          echo "Default Xcode: $CURRENT_VER"
+          if python3 -c "import sys; v=tuple(int(x) for x in sys.argv[1].split('.')[:2]); sys.exit(0 if v >= (26, 4) else 1)" "$CURRENT_VER"; then
+            echo "Default Xcode $CURRENT_VER satisfies >= 26.4"
+          else
+            BEST_XCODE=$(python3 - <<'PY'
+          import glob, re
+          cands = []
+          for p in glob.glob("/Applications/Xcode_*.app"):
+              m = re.search(r"Xcode_(\d+(?:\.\d+)*)\.app$", p)
+              if not m:
+                  continue
+              ver = tuple(int(x) for x in m.group(1).split("."))
+              if ver >= (26, 4):
+                  cands.append((ver, p))
+          cands.sort()
+          print(cands[-1][1] if cands else "")
+          PY
+            )
+            if [ -n "$BEST_XCODE" ]; then
+              echo "Switching to $BEST_XCODE"
+              sudo xcode-select -s "$BEST_XCODE/Contents/Developer"
+            fi
+          fi
+
           xcodebuild -version
+          swift --version
           pod --version
           node -v
 
@@ -64,13 +95,40 @@ jobs:
           path: |
             mobile/ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile') }}
+          key: pods-macos26-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile') }}
           restore-keys: |
-            pods-${{ runner.os }}-
+            pods-macos26-
 
       - name: Install CocoaPods
         working-directory: mobile/ios
         run: pod install --repo-update
+
+      - name: Harden ExpoModulesJSI build script for unsigned CI
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          SCRIPT="node_modules/expo-modules-jsi/apple/scripts/build-xcframework.sh"
+          if [ -f "$SCRIPT" ]; then
+            python3 - "$SCRIPT" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, "r", encoding="utf-8").read()
+          orig = s
+          # Disable -quiet so any nested Swift/C++ error is printed and avoid Xcode -quiet parse bugs
+          s = s.replace("    -quiet \\\n", "")
+          # Ensure nested iphoneos framework build never attempts code signing on unsigned CI runners
+          if "CODE_SIGNING_ALLOWED=NO" not in s:
+              s = s.replace(
+                  "    BUILD_LIBRARY_FOR_DISTRIBUTION=YES \\\n",
+                  "    BUILD_LIBRARY_FOR_DISTRIBUTION=YES \\\n    CODE_SIGNING_ALLOWED=NO \\\n    CODE_SIGNING_REQUIRED=NO \\\n    CODE_SIGN_IDENTITY=\"\" \\\n",
+              )
+          if s != orig:
+              open(p, "w", encoding="utf-8").write(s)
+              print("Patched", p)
+          else:
+              print("No changes needed for", p)
+          PY
+          fi
 
       - name: Build unsigned Release .app for physical iPhone (arm64)
         working-directory: mobile/ios
@@ -92,6 +150,7 @@ jobs:
           echo "Workspace: $WORKSPACE"
           echo "Scheme: $SCHEME"
 
+          set +e
           xcodebuild \
             -workspace "$WORKSPACE" \
             -scheme "$SCHEME" \
@@ -107,7 +166,16 @@ jobs:
             PROVISIONING_PROFILE_SPECIFIER="" \
             DEVELOPMENT_TEAM="" \
             ENABLE_BITCODE=NO \
-            build
+            build 2>&1 | tee /tmp/xcodebuild.log
+          BUILD_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo "==================== XCODEBUILD ERROR SUMMARY ===================="
+            grep -nE "error:|BUILD FAILED|The following build commands failed|did not produce" /tmp/xcodebuild.log | tail -n 80 || true
+            echo "=================================================================="
+            exit "$BUILD_STATUS"
+          fi
 
       - name: Package LoLTracker-unsigned.ipa
         working-directory: mobile/ios

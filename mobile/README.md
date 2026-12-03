@@ -9,13 +9,17 @@ Phiên bản di động **độc lập hoàn toàn (không cần server)** dành
   - Tự đóng kết nối XMPP ngay khi bạn ẩn app / khóa màn hình (không chạy ngầm gây xung đột).
   - Nút tạm ngắt 1 chạm trên thanh trên cùng + tự ngắt XMPP trên iPhone nếu phát hiện tài khoản của bạn đang mở LoL trên PC.
 - **Watchlist `★` + Rung nhẹ (Haptic):** ghim bạn bè quan trọng lên đầu, hiện thông báo trong app khi họ vừa online hoặc vừa vào trận.
-- **6 giao diện vùng đất Runeterra:** Demacia, Noxus, Zaun, Shurima, Shadow Isles, Ionia.
+- **Giao diện Hextech Obsidian chuẩn Desktop V2:**
+  - Hình nền **Champion Splash Art full-bleed** theo từng vùng đất với lớp phủ tối mờ và nút đổi tướng nhanh 1 chạm trên thanh lệnh.
+  - **12 vùng đất Runeterra** đồng bộ 1-1 với bản Desktop V2: Demacia, Freljord, Shurima, Noxus, Ionia, Piltover & Zaun, Shadow Isles, Đỉnh Targon, Bilgewater, Ixtal, Bandle City, Hư Không.
+  - **Kính mờ iOS thực (`expo-blur`)** cho thanh lệnh trên cùng, **Unified Friend Radar Panel** (KPI Online / In-Game / Watchlist + thanh tỷ lệ trận đấu) và **Floating Bottom Dock** 3 tab (**Radar**, **Bạn bè**, **Hoạt động** trực tiếp).
+  - **Thẻ bạn bè phong cách Esports Broadcast:** hiển thị ảnh Splash Art tướng mờ bên phải khi bạn bè đang trong trận, huy hiệu tướng chồng lên avatar và bộ đếm thời gian trận trực tiếp.
 
 ---
 
 ## Cách build & cài lên iPhone MIỄN PHÍ (\$0) từ Windows (Không cần Mac · Không cần Apple Dev)
 
-Repo đã được cấu hình sẵn workflow GitHub Actions [build-ios-ipa.yml](../.github/workflows/build-ios-ipa.yml) chạy máy Mac ảo `macos-15` miễn phí của GitHub để xuất sẵn file **`LoLTracker-unsigned.ipa`**.
+Repo đã được cấu hình sẵn workflow GitHub Actions [build-ios-ipa.yml](../.github/workflows/build-ios-ipa.yml) chạy máy Mac ảo `macos-26` (Xcode 26.4+) miễn phí của GitHub để xuất sẵn file **`LoLTracker-unsigned.ipa`**.
 
 ### Bước 1 — Push thư mục `mobile/` và workflow lên GitHub
 *(Chỉ add đúng thư mục `mobile/` và file workflow để không đẩy nhầm file cấu hình/token cá nhân)*:

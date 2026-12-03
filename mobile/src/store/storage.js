@@ -8,6 +8,7 @@ const KEYS = {
 
 export const DEFAULT_SETTINGS = {
   themeId: "demacia",
+  regionChamps: {},
   autoGuardOnPcPlay: true,
   hapticsEnabled: true,
 };

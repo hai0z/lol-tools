@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
+  ImageBackground,
   RefreshControl,
   StyleSheet,
   Text,
@@ -10,8 +11,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -29,22 +31,32 @@ import {
   saveSettings,
   saveWatchlist,
 } from "./src/store/storage";
-import { getRegionTheme } from "./src/theme/regions";
+import { getRegionChampion, getRegionTheme } from "./src/theme/regions";
 import {
   LogoutCookieCleaner,
   RiotLoginModal,
   SilentReauthBridge,
 } from "./src/components/RiotAuthWebView";
+import { RadarPanel } from "./src/components/RadarPanel";
 import { FriendRow } from "./src/components/FriendRow";
 import { SettingsModal } from "./src/components/SettingsModal";
 
 const STATE_PRIORITY = { dnd: 3, chat: 2, away: 1 };
 
+function fmtClock(ts) {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
 function MainScreen() {
+  const insets = useSafeAreaInsets();
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [watchlist, setWatchlist] = useState(() => new Set());
   const [nameMap, setNameMap] = useState(() => new Map());
   const [onlineMap, setOnlineMap] = useState(() => new Map());
+  const [events, setEvents] = useState([]);
 
   // "booting" | "reauth" | "connecting" | "connected" | "paused" | "needs_login" | "error" | "expo_go"
   const [status, setStatus] = useState(() => (isNativeTlsAvailable() ? "booting" : "expo_go"));
@@ -57,14 +69,15 @@ function MainScreen() {
   const [silentReauthActive, setSilentReauthActive] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [filter, setFilter] = useState("online"); // "online" | "ingame" | "watched" | "all"
+  const [activeTab, setActiveTab] = useState("radar"); // "radar" | "friends" | "feed"
+  const [radarFilter, setRadarFilter] = useState("online"); // "online" | "ingame" | "watched"
   const [query, setQuery] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [toast, setToast] = useState(null);
 
   const champMapRef = useRef(new ChampionMap());
   const xmppRef = useRef(null);
-  const tokensRef = useRef(null); // { access_token, id_token, expiresAt }
+  const tokensRef = useRef(null);
   const selfPuuidRef = useRef(null);
   const manualPauseRef = useRef(false);
   const settingsRef = useRef(settings);
@@ -74,6 +87,7 @@ function MainScreen() {
   const toastTimerRef = useRef(null);
   const saveNameTimerRef = useRef(null);
   const initialBurstDoneRef = useRef(false);
+  const eventIdRef = useRef(1);
 
   settingsRef.current = settings;
   watchlistRef.current = watchlist;
@@ -81,11 +95,20 @@ function MainScreen() {
   onlineRef.current = onlineMap;
 
   const theme = useMemo(() => getRegionTheme(settings.themeId), [settings.themeId]);
+  const activeChamp = useMemo(
+    () => getRegionChampion(theme, settings.regionChamps),
+    [theme, settings.regionChamps],
+  );
 
   const showToast = useCallback((text, tone = "info") => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ text, tone });
     toastTimerRef.current = setTimeout(() => setToast(null), 4200);
+  }, []);
+
+  const pushEvent = useCallback((ev) => {
+    const entry = { id: String(eventIdRef.current++), ts: Date.now(), ...ev };
+    setEvents((prev) => [entry, ...prev].slice(0, 60));
   }, []);
 
   const scheduleSaveNameCache = useCallback(() => {
@@ -110,7 +133,7 @@ function MainScreen() {
       if (!isNativeTlsAvailable()) {
         setStatus("expo_go");
         setStatusNote(
-          "Expo Go không hỗ trợ TLS socket cổng 5223 của Riot. Hãy build bản iOS Preview/Dev qua EAS Build.",
+          "Expo Go không hỗ trợ TLS socket cổng 5223. Dùng file .ipa build từ GitHub Actions để kết nối trực tiếp Riot XMPP.",
         );
         return;
       }
@@ -143,9 +166,15 @@ function MainScreen() {
               if (xmppRef.current === client) xmppRef.current = null;
               setStatus("paused");
               setStatusNote(
-                "Phát hiện tài khoản đang mở LoL trên PC — đã tự ngắt XMPP di động để tránh VAN 185.",
+                "Phát hiện nick đang mở LoL trên PC — đã tự ngắt XMPP di động để chống VAN 185.",
               );
-              showToast("Đã tự ngắt kết nối (An toàn Vanguard 185)", "warn");
+              showToast("Đã tự ngắt XMPP (An toàn Vanguard 185)", "warn");
+              pushEvent({
+                kind: "system",
+                title: "Tự ngắt XMPP chống VAN 185",
+                detail: "Phát hiện tài khoản đang chạy LoL trên PC",
+                watched: false,
+              });
             }
           },
           onPresence: (p) => {
@@ -169,19 +198,6 @@ function MainScreen() {
               p.type !== "unavailable" &&
               (state === "chat" || state === "away" || state === "dnd");
 
-            if (!isOnline) {
-              if (onlineRef.current.has(p.puuid)) {
-                const next = new Map(onlineRef.current);
-                next.delete(p.puuid);
-                onlineRef.current = next;
-                setOnlineMap(next);
-              }
-              return;
-            }
-
-            seenInSession.add(p.puuid);
-            const prevEntry = onlineRef.current.get(p.puuid);
-            const summary = summarizePresence(p.lol.detail, champMapRef.current);
             const cached = nameMapRef.current.get(p.puuid);
             const label = cached?.gameName
               ? cached.tagLine
@@ -189,6 +205,28 @@ function MainScreen() {
                 : cached.gameName
               : p.puuid.slice(0, 8);
             const isWatched = watchlistRef.current.has(label.toLowerCase());
+
+            if (!isOnline) {
+              if (onlineRef.current.has(p.puuid)) {
+                const next = new Map(onlineRef.current);
+                next.delete(p.puuid);
+                onlineRef.current = next;
+                setOnlineMap(next);
+                if (initialBurstDoneRef.current) {
+                  pushEvent({
+                    kind: "offline",
+                    title: label,
+                    detail: "Đã ngoại tuyến",
+                    watched: isWatched,
+                  });
+                }
+              }
+              return;
+            }
+
+            seenInSession.add(p.puuid);
+            const prevEntry = onlineRef.current.get(p.puuid);
+            const summary = summarizePresence(p.lol.detail, champMapRef.current);
 
             const next = new Map(onlineRef.current);
             next.set(p.puuid, {
@@ -201,19 +239,29 @@ function MainScreen() {
             onlineRef.current = next;
             setOnlineMap(next);
 
-            // Live foreground alert when a Watchlist friend comes online or enters a match
-            if (initialBurstDoneRef.current && isWatched) {
+            if (initialBurstDoneRef.current) {
               const justCameOnline = !prevEntry;
               const justEnteredGame =
                 prevEntry && !isInGame(prevEntry.detail) && isInGame(p.lol.detail);
-              if (justCameOnline || justEnteredGame) {
-                if (settingsRef.current.hapticsEnabled) {
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+
+              if (justEnteredGame) {
+                const detailStr = [summary?.queue, summary?.champion].filter(Boolean).join(" · ") || "Vào trận";
+                pushEvent({ kind: "game", title: label, detail: detailStr, watched: isWatched });
+                if (isWatched) {
+                  if (settingsRef.current.hapticsEnabled) {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                  }
+                  showToast(`${label} vào trận (${detailStr})`, "game");
                 }
-                const msg = justEnteredGame
-                  ? `${label} vừa vào trận${summary?.queue ? ` (${summary.queue})` : ""}`
-                  : `${label} vừa online!`;
-                showToast(msg, justEnteredGame ? "game" : "online");
+              } else if (justCameOnline) {
+                const detailStr = state === "dnd" ? "Đang trong trận" : state === "away" ? "Đang AFK" : "Vừa online";
+                pushEvent({ kind: "online", title: label, detail: detailStr, watched: isWatched });
+                if (isWatched) {
+                  if (settingsRef.current.hapticsEnabled) {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                  }
+                  showToast(`${label} vừa online!`, "online");
+                }
               }
             }
           },
@@ -227,7 +275,7 @@ function MainScreen() {
             xmppRef.current = null;
             if (!manualPauseRef.current && AppState.currentState === "active") {
               setStatus((cur) => (cur === "connected" ? "error" : cur));
-              setStatusNote((cur) => cur || "Kết nối XMPP đã đóng. Kéo xuống để kết nối lại.");
+              setStatusNote((cur) => cur || "Kết nối XMPP đã đóng. Kéo xuống để nối lại.");
             }
           },
         });
@@ -235,7 +283,6 @@ function MainScreen() {
         xmppRef.current = client;
         await client.connect();
 
-        // Fetch friend roster (also sends stealth <presence><show>offline</show></presence>)
         try {
           const roster = await client.fetchRoster();
           if (Array.isArray(roster) && roster.length > 0) {
@@ -255,7 +302,6 @@ function MainScreen() {
           }
         } catch {}
 
-        // Prune any friends not seen in the initial presence burst after 4s
         setTimeout(() => {
           if (xmppRef.current !== client) return;
           initialBurstDoneRef.current = true;
@@ -270,7 +316,7 @@ function MainScreen() {
         }, 4000);
 
         setStatus("connected");
-        setStatusNote("Chế độ ẩn danh · Real-time");
+        setStatusNote("Ẩn danh · Real-time");
       } catch (err) {
         if (manualPauseRef.current) return;
         setStatus("error");
@@ -279,7 +325,7 @@ function MainScreen() {
         setRefreshing(false);
       }
     },
-    [disconnectXmpp, scheduleSaveNameCache, showToast],
+    [disconnectXmpp, pushEvent, scheduleSaveNameCache, showToast],
   );
 
   const startSessionFlow = useCallback(() => {
@@ -299,7 +345,6 @@ function MainScreen() {
     setSilentReauthActive(true);
   }, [connectWithTokens]);
 
-  // Initial boot: hydrate caches & Data Dragon, then attempt silent WebView reauth
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -324,9 +369,6 @@ function MainScreen() {
     };
   }, [disconnectXmpp, startSessionFlow]);
 
-  // Foreground-only lifecycle:
-  //   - Leaving app -> immediately close TLS XMPP socket (0 battery drain & safe for PC Vanguard!)
-  //   - Returning to app -> automatically reconnect unless user manually paused!
   useEffect(() => {
     const sub = AppState.addEventListener("change", (nextState) => {
       if (nextState === "active") {
@@ -353,7 +395,7 @@ function MainScreen() {
     setSilentReauthActive(false);
     setRefreshing(false);
     setStatus("needs_login");
-    setStatusNote("Đăng nhập tài khoản Riot để xem danh sách bạn bè đang online.");
+    setStatusNote("Đăng nhập Riot trực tiếp trên iPhone (không server).");
   }, []);
 
   const handleLoginSuccess = useCallback(
@@ -378,6 +420,9 @@ function MainScreen() {
   }, [disconnectXmpp]);
 
   const handleTogglePause = useCallback(() => {
+    if (settingsRef.current.hapticsEnabled) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
     if (status === "paused") {
       manualPauseRef.current = false;
       startSessionFlow();
@@ -385,9 +430,24 @@ function MainScreen() {
       manualPauseRef.current = true;
       disconnectXmpp();
       setStatus("paused");
-      setStatusNote("Đã tạm ngắt kết nối XMPP (An toàn tuyệt đối khi đang chơi trên PC).");
+      setStatusNote("Đã tạm ngắt kết nối XMPP (An toàn Vanguard khi chơi trên PC).");
     }
   }, [disconnectXmpp, startSessionFlow, status]);
+
+  const handleCycleChampion = useCallback(() => {
+    const list = theme.champions || [];
+    if (list.length < 2) return;
+    if (settingsRef.current.hapticsEnabled) {
+      Haptics.selectionAsync().catch(() => {});
+    }
+    const idx = list.findIndex((c) => c.key === activeChamp.key);
+    const nextChamp = list[(idx + 1) % list.length];
+    const nextRegionChamps = { ...(settings.regionChamps || {}), [theme.id]: nextChamp.key };
+    const nextSettings = { ...settings, regionChamps: nextRegionChamps };
+    setSettings(nextSettings);
+    saveSettings(nextSettings);
+    showToast(`Ảnh nền ${theme.name}: ${nextChamp.name}`, "info");
+  }, [activeChamp.key, settings, showToast, theme]);
 
   const handleToggleWatch = useCallback((friend) => {
     const key = (friend.label || "").trim().toLowerCase();
@@ -418,7 +478,6 @@ function MainScreen() {
     startSessionFlow();
   }, [startSessionFlow]);
 
-  // Build unified, sorted friends list
   const allFriends = useMemo(() => {
     const seen = new Set();
     const list = [];
@@ -469,6 +528,14 @@ function MainScreen() {
     const ingame = online.filter((f) => f.state === "dnd");
     const watchedOnline = online.filter((f) => f.watched);
     const watchedTotal = allFriends.filter((f) => f.watched);
+    const watchedSummary =
+      watchedTotal.length === 0
+        ? "Bấm ★ để ghim"
+        : watchedOnline.length === 0
+          ? "Chưa online"
+          : watchedOnline.length === 1
+            ? `${watchedOnline[0].gameName} onl`
+            : `${watchedOnline[0].gameName} +${watchedOnline.length - 1}`;
     return {
       total: allFriends.length,
       online: online.length,
@@ -476,339 +543,464 @@ function MainScreen() {
       ingameQueueText: summarizeIngameQueues(ingame),
       watchedOnline: watchedOnline.length,
       watchedTotal: watchedTotal.length,
+      watchedSummary,
     };
   }, [allFriends]);
 
-  const visibleFriends = useMemo(() => {
+  const displayedFriends = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allFriends.filter((f) => {
-      if (filter === "online" && !f.online) return false;
-      if (filter === "ingame" && !(f.online && f.state === "dnd")) return false;
-      if (filter === "watched" && !f.watched) return false;
+      if (activeTab === "radar") {
+        if (radarFilter === "online" && !f.online) return false;
+        if (radarFilter === "ingame" && !(f.online && f.state === "dnd")) return false;
+        if (radarFilter === "watched" && !(f.watched && f.online)) return false;
+      }
       if (q) {
         const hay = `${f.label} ${f.summary?.champion || ""} ${f.summary?.queue || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [allFriends, filter, query]);
+  }, [activeTab, allFriends, query, radarFilter]);
 
   const statusPill = useMemo(() => {
-    if (status === "connected") return { text: "LIVE · XMPP", color: "#10B981", bg: "rgba(16,185,129,0.16)" };
-    if (status === "paused") return { text: "TẠM NGẮT · AN TOÀN", color: "#F59E0B", bg: "rgba(245,158,11,0.16)" };
-    if (status === "needs_login") return { text: "CHƯA ĐĂNG NHẬP", color: "#FB7185", bg: "rgba(244,63,94,0.16)" };
-    if (status === "error" || status === "expo_go") return { text: "CẦN KIỂM TRA", color: "#FB7185", bg: "rgba(244,63,94,0.16)" };
-    return { text: "ĐANG KẾT NỐI…", color: theme.primary, bg: theme.primarySoft };
+    if (status === "connected") return { text: "LIVE", color: "#10B981", bg: "rgba(16,185,129,0.18)" };
+    if (status === "paused") return { text: "VAN GUARD", color: "#F59E0B", bg: "rgba(245,158,11,0.18)" };
+    if (status === "needs_login") return { text: "SIGN IN", color: "#FB7185", bg: "rgba(244,63,94,0.18)" };
+    if (status === "error" || status === "expo_go") return { text: "OFFLINE", color: "#FB7185", bg: "rgba(244,63,94,0.18)" };
+    return { text: "SYNC…", color: theme.primary, bg: theme.primarySoft };
   }, [status, theme]);
 
+  const dockBottomOffset = Math.max(insets.bottom, 10);
+  const listBottomPadding = dockBottomOffset + 86;
+
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} edges={["top", "left", "right"]}>
+    <View style={[styles.root, { backgroundColor: theme.bgDeep }]}>
       <StatusBar style="light" />
 
-      {/* Top Hextech Header */}
-      <LinearGradient
-        colors={[theme.surface2, theme.bg]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={[styles.header, { borderBottomColor: theme.border }]}
+      {/* Full-bleed Runeterra Champion Splash Art Backdrop (Desktop V2 Signature!) */}
+      <ImageBackground
+        source={{ uri: activeChamp.splash }}
+        resizeMode="cover"
+        style={styles.backdropImg}
+        imageStyle={{ opacity: 0.42 }}
       >
-        <View style={styles.headerTop}>
-          <View style={styles.brandCol}>
-            <View style={styles.brandRow}>
-              <View style={[styles.hexEmblem, { borderColor: theme.primary, backgroundColor: theme.primarySoft }]}>
-                <Ionicons name="radio" size={14} color={theme.primary} />
-              </View>
-              <Text style={styles.brandTitle}>LOL TRACKER</Text>
-              <View style={[styles.statusBadge, { backgroundColor: statusPill.bg }]}>
-                <View style={[styles.statusDotSm, { backgroundColor: statusPill.color }]} />
-                <Text style={[styles.statusText, { color: statusPill.color }]}>{statusPill.text}</Text>
-              </View>
-            </View>
-            <Text style={styles.accountSub} numberOfLines={1}>
-              {selfAccount ? `${selfAccount} · Ẩn danh` : statusNote || "Radar bạn bè LMHT trực tiếp"}
-            </Text>
-          </View>
-
-          <View style={styles.headerActions}>
-            {status === "connected" || status === "paused" ? (
-              <TouchableOpacity
-                onPress={handleTogglePause}
-                style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                hitSlop={6}
-              >
-                <Ionicons
-                  name={status === "paused" ? "play" : "pause"}
-                  size={16}
-                  color={status === "paused" ? "#10B981" : "#F59E0B"}
-                />
-              </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity
-              onPress={() => setSettingsVisible(true)}
-              style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              hitSlop={6}
-            >
-              <Ionicons name="settings-outline" size={17} color="#CBD5E1" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* 3 Compact KPI Radar Cells */}
-        <View style={styles.kpiRow}>
-          <TouchableOpacity
-            onPress={() => setFilter("online")}
-            style={[
-              styles.kpiCell,
-              {
-                backgroundColor: theme.surface,
-                borderColor: filter === "online" ? theme.primary : theme.border,
-              },
-            ]}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.kpiLabel}>ONLINE</Text>
-            <View style={styles.kpiValRow}>
-              <Text style={styles.kpiNum}>{counts.online}</Text>
-              <Text style={styles.kpiDenom}>/ {counts.total}</Text>
-            </View>
-            <Text style={styles.kpiSub} numberOfLines={1}>
-              {counts.online > 0 ? "Đang hoạt động" : "Chưa ai online"}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setFilter("ingame")}
-            style={[
-              styles.kpiCell,
-              {
-                backgroundColor: theme.surface,
-                borderColor: filter === "ingame" ? "#F43F5E" : theme.border,
-              },
-            ]}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.kpiLabel}>TRONG TRẬN</Text>
-            <View style={styles.kpiValRow}>
-              <Text style={[styles.kpiNum, counts.ingame > 0 && { color: "#FB7185" }]}>
-                {counts.ingame}
-              </Text>
-            </View>
-            <Text style={styles.kpiSub} numberOfLines={1}>
-              {counts.ingameQueueText}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setFilter("watched")}
-            style={[
-              styles.kpiCell,
-              {
-                backgroundColor: theme.surface,
-                borderColor: filter === "watched" ? "#FACC15" : theme.border,
-              },
-            ]}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.kpiLabel}>WATCHLIST ★</Text>
-            <View style={styles.kpiValRow}>
-              <Text style={[styles.kpiNum, counts.watchedOnline > 0 && { color: "#FACC15" }]}>
-                {counts.watchedOnline}
-              </Text>
-              <Text style={styles.kpiDenom}>/ {counts.watchedTotal}</Text>
-            </View>
-            <Text style={styles.kpiSub} numberOfLines={1}>
-              {counts.watchedTotal === 0 ? "Bấm ★ để ghim" : "Đang online"}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </LinearGradient>
-
-      {/* Live Toast */}
-      {toast ? (
-        <View
-          style={[
-            styles.toast,
-            {
-              backgroundColor:
-                toast.tone === "warn"
-                  ? "rgba(245, 158, 11, 0.2)"
-                  : toast.tone === "game"
-                    ? "rgba(244, 63, 94, 0.2)"
-                    : "rgba(16, 185, 129, 0.2)",
-              borderColor:
-                toast.tone === "warn"
-                  ? "#F59E0B"
-                  : toast.tone === "game"
-                    ? "#FB7185"
-                    : "#10B981",
-            },
+        <LinearGradient
+          colors={[
+            `${theme.bgDeep}88`,
+            `${theme.bg}B8`,
+            `${theme.bgDeep}F4`,
+            theme.bgDeep,
           ]}
-        >
-          <Ionicons
-            name={toast.tone === "warn" ? "shield-checkmark" : "notifications"}
-            size={15}
-            color="#F8FAFC"
-          />
-          <Text style={styles.toastText}>{toast.text}</Text>
-        </View>
-      ) : null}
+          locations={[0, 0.35, 0.72, 1]}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </ImageBackground>
 
-      {/* Status / Login / Expo Go / Pause Action Banners */}
-      {status === "needs_login" ? (
-        <View style={[styles.banner, { backgroundColor: theme.surface, borderColor: theme.primary }]}>
-          <Text style={styles.bannerTitle}>Kết nối tài khoản Riot Games</Text>
-          <Text style={styles.bannerDesc}>
-            Đăng nhập trực tiếp trên iPhone (không qua server trung gian). App luôn giữ trạng thái ẩn danh để không làm phiền bạn bè.
-          </Text>
-          <TouchableOpacity
-            onPress={() => setLoginVisible(true)}
-            style={[styles.bannerBtn, { backgroundColor: theme.primary }]}
-          >
-            <Ionicons name="log-in-outline" size={17} color="#060910" />
-            <Text style={styles.bannerBtnText}>Đăng nhập Riot ngay</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
-
-      {status === "expo_go" ? (
-        <View style={[styles.banner, { backgroundColor: theme.surface, borderColor: "#F59E0B" }]}>
-          <Text style={[styles.bannerTitle, { color: "#FBBF24" }]}>
-            Cần bản Build iOS Native (EAS Build)
-          </Text>
-          <Text style={styles.bannerDesc}>
-            Bạn đang mở bằng Expo Go — ứng dụng này không hỗ trợ raw TLS socket cổng 5223 để nối thẳng Riot XMPP. Chạy{" "}
-            <Text style={{ fontWeight: "700", color: "#F8FAFC" }}>npx eas build -p ios --profile preview</Text>{" "}
-            (hướng dẫn chi tiết trong file mobile/README.md) để cài trực tiếp lên iPhone.
-          </Text>
-        </View>
-      ) : null}
-
-      {status === "paused" || status === "error" ? (
-        <View
-          style={[
-            styles.banner,
-            {
-              backgroundColor: theme.surface,
-              borderColor: status === "paused" ? "#F59E0B" : "#FB7185",
-            },
-          ]}
-        >
-          <Text style={styles.bannerDesc}>{statusNote}</Text>
-          <View style={styles.bannerActions}>
-            <TouchableOpacity
-              onPress={handlePullRefresh}
-              style={[styles.bannerBtnSm, { backgroundColor: theme.primary }]}
-            >
-              <Text style={styles.bannerBtnText}>Kết nối lại</Text>
-            </TouchableOpacity>
-            {status === "error" ? (
-              <TouchableOpacity
-                onPress={() => setLoginVisible(true)}
-                style={[styles.bannerBtnSmOutline, { borderColor: theme.border }]}
-              >
-                <Text style={{ color: "#E2E8F0", fontSize: 12.5, fontWeight: "700" }}>
-                  Đăng nhập lại
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
-
-      {/* Filter Pills + Search */}
-      <View style={styles.controlsWrap}>
-        <View style={styles.filterRow}>
-          {[
-            { id: "online", label: `Online (${counts.online})` },
-            { id: "ingame", label: `Đang đánh (${counts.ingame})` },
-            { id: "watched", label: `★ (${counts.watchedTotal})` },
-            { id: "all", label: `Tất cả (${counts.total})` },
-          ].map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                onPress={() => setFilter(tab.id)}
-                style={[
-                  styles.filterPill,
-                  {
-                    backgroundColor: active ? theme.primarySoft : theme.surface,
-                    borderColor: active ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.filterText, active && { color: theme.primary }]}>
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Ionicons name="search" size={15} color="#64748B" />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Tìm tên Riot ID, tướng hoặc chế độ…"
-            placeholderTextColor="#64748B"
-            style={styles.searchInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="while-editing"
-          />
-        </View>
-      </View>
-
-      {/* Online Friends List */}
-      <FlatList
-        data={visibleFriends}
-        keyExtractor={(item) => item.puuid}
-        contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handlePullRefresh}
-            tintColor={theme.primary}
-          />
-        }
-        renderItem={({ item }) => (
-          <FriendRow
-            friend={item}
-            theme={theme}
-            nowMs={nowMs}
-            onToggleWatch={handleToggleWatch}
-          />
-        )}
-        ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            {status === "booting" || status === "reauth" || status === "connecting" ? (
-              <>
-                <ActivityIndicator size="large" color={theme.primary} />
-                <Text style={styles.emptyTitle}>{statusNote || "Đang kết nối Riot XMPP…"}</Text>
-              </>
-            ) : (
-              <>
-                <Ionicons name="people-outline" size={34} color="#475569" />
-                <Text style={styles.emptyTitle}>
-                  {query
-                    ? "Không tìm thấy bạn bè phù hợp"
-                    : filter === "ingame"
-                      ? "Chưa có bạn bè nào đang trong trận"
-                      : filter === "watched"
-                        ? "Chưa có ai trong Watchlist"
-                        : "Hiện chưa có bạn bè nào online"}
-                </Text>
-                <Text style={styles.emptySub}>
-                  Kéo xuống để làm mới · Danh sách tự cập nhật tức thì khi có người online.
-                </Text>
-              </>
-            )}
-          </View>
-        }
+      {/* Subtle ambient region top aura */}
+      <LinearGradient
+        colors={[theme.primarySoft, "transparent"]}
+        style={styles.topAura}
+        pointerEvents="none"
       />
 
-      {/* Auth & Settings Modals */}
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        {/* Floating Angular V2 Top Command Bar */}
+        <View style={[styles.topBarOuter, { borderColor: theme.border }]}>
+          <BlurView intensity={38} tint="dark" style={[styles.topBarBlur, { backgroundColor: theme.surface }]}>
+            <LinearGradient
+              colors={[theme.primary, "transparent"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.topBarGlow}
+            />
+            <View style={styles.topBarRow}>
+              <View style={styles.brandBlock}>
+                <View style={[styles.hexBadge, { borderColor: theme.primary, backgroundColor: theme.primarySoft }]}>
+                  <Ionicons name="radio" size={14} color={theme.primary} />
+                </View>
+                <View style={styles.brandTextCol}>
+                  <View style={styles.brandTitleRow}>
+                    <Text style={styles.brandTitle}>LOL TRACKER</Text>
+                    <View style={[styles.livePill, { backgroundColor: statusPill.bg, borderColor: statusPill.color }]}>
+                      <View style={[styles.livePillDot, { backgroundColor: statusPill.color }]} />
+                      <Text style={[styles.livePillText, { color: statusPill.color }]}>{statusPill.text}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.accountSub} numberOfLines={1}>
+                    {selfAccount ? `${selfAccount} · Ẩn danh` : statusNote || `${theme.name} · ${activeChamp.name}`}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.topActions}>
+                <TouchableOpacity
+                  onPress={handleCycleChampion}
+                  style={[styles.cmdBtn, { borderColor: theme.borderSubtle }]}
+                  activeOpacity={0.7}
+                  hitSlop={4}
+                >
+                  <Ionicons name="image-outline" size={16} color={theme.accent} />
+                </TouchableOpacity>
+                {status === "connected" || status === "paused" ? (
+                  <TouchableOpacity
+                    onPress={handleTogglePause}
+                    style={[
+                      styles.cmdBtn,
+                      {
+                        borderColor: status === "paused" ? "#10B981" : "rgba(245,158,11,0.45)",
+                        backgroundColor: status === "paused" ? "rgba(16,185,129,0.12)" : "rgba(245,158,11,0.10)",
+                      },
+                    ]}
+                    activeOpacity={0.7}
+                    hitSlop={4}
+                  >
+                    <Ionicons
+                      name={status === "paused" ? "play" : "shield-checkmark-outline"}
+                      size={16}
+                      color={status === "paused" ? "#10B981" : "#FBBF24"}
+                    />
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  onPress={() => setSettingsVisible(true)}
+                  style={[styles.cmdBtn, { borderColor: theme.border, backgroundColor: theme.primarySoft }]}
+                  activeOpacity={0.7}
+                  hitSlop={4}
+                >
+                  <Ionicons name="color-palette-outline" size={16} color={theme.primary} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </BlurView>
+        </View>
+
+        {/* Live Toast Alert */}
+        {toast ? (
+          <View
+            style={[
+              styles.toast,
+              {
+                backgroundColor:
+                  toast.tone === "warn"
+                    ? "rgba(245, 158, 11, 0.24)"
+                    : toast.tone === "game"
+                      ? "rgba(244, 63, 94, 0.24)"
+                      : toast.tone === "online"
+                        ? "rgba(16, 185, 129, 0.24)"
+                        : theme.surface2,
+                borderColor:
+                  toast.tone === "warn"
+                    ? "#F59E0B"
+                    : toast.tone === "game"
+                      ? "#FB7185"
+                      : toast.tone === "online"
+                        ? "#10B981"
+                        : theme.primary,
+              },
+            ]}
+          >
+            <Ionicons
+              name={toast.tone === "warn" ? "shield-checkmark" : toast.tone === "info" ? "sparkles" : "notifications"}
+              size={14}
+              color="#FFFFFF"
+            />
+            <Text style={styles.toastText} numberOfLines={2}>
+              {toast.text}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Auth / Pause / Error Banners */}
+        {status === "needs_login" ? (
+          <View style={[styles.actionBanner, { backgroundColor: theme.surface, borderColor: theme.primary }]}>
+            <View style={styles.bannerHeadRow}>
+              <Ionicons name="shield-checkmark" size={16} color={theme.primary} />
+              <Text style={styles.bannerTitle}>KẾT NỐI TÀI KHOẢN RIOT GAMES</Text>
+            </View>
+            <Text style={styles.bannerDesc}>
+              Đăng nhập trực tiếp trên iPhone (0 server). App luôn giữ trạng thái ẩn danh và tự đóng socket ngay khi ẩn app.
+            </Text>
+            <TouchableOpacity
+              onPress={() => setLoginVisible(true)}
+              style={[styles.bannerPrimaryBtn, { backgroundColor: theme.primary }]}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="log-in-outline" size={16} color="#05080F" />
+              <Text style={styles.bannerPrimaryBtnText}>ĐĂNG NHẬP RIOT NGAY</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {status === "paused" || status === "error" || status === "expo_go" ? (
+          <View
+            style={[
+              styles.actionBanner,
+              {
+                backgroundColor: theme.surface,
+                borderColor: status === "paused" || status === "expo_go" ? "#F59E0B" : "#FB7185",
+              },
+            ]}
+          >
+            <Text style={styles.bannerDesc}>{statusNote}</Text>
+            {status !== "expo_go" ? (
+              <View style={styles.bannerBtnRow}>
+                <TouchableOpacity
+                  onPress={handlePullRefresh}
+                  style={[styles.bannerMiniBtn, { backgroundColor: theme.primary }]}
+                >
+                  <Text style={styles.bannerPrimaryBtnText}>KẾT NỐI LẠI</Text>
+                </TouchableOpacity>
+                {status === "error" ? (
+                  <TouchableOpacity
+                    onPress={() => setLoginVisible(true)}
+                    style={[styles.bannerMiniOutline, { borderColor: theme.border }]}
+                  >
+                    <Text style={styles.bannerOutlineText}>ĐĂNG NHẬP LẠI</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* TAB 1 & TAB 2: RADAR / FULL FRIENDS */}
+        {activeTab !== "feed" ? (
+          <FlatList
+            data={displayedFriends}
+            keyExtractor={(item) => item.puuid}
+            contentContainerStyle={[styles.listContent, { paddingBottom: listBottomPadding }]}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={handlePullRefresh}
+                tintColor={theme.primary}
+              />
+            }
+            ListHeaderComponent={
+              <View style={styles.listHeader}>
+                {activeTab === "radar" ? (
+                  <>
+                    <RadarPanel
+                      theme={theme}
+                      counts={counts}
+                      activeFilter={radarFilter}
+                      onSelectFilter={(f) => {
+                        setRadarFilter(f);
+                        if (settingsRef.current.hapticsEnabled) {
+                          Haptics.selectionAsync().catch(() => {});
+                        }
+                      }}
+                      regionName={theme.name}
+                      champName={activeChamp.name}
+                    />
+
+                    {/* Razor-sharp V2 Segmented Filter Strip */}
+                    <View style={[styles.segRow, { borderBottomColor: theme.borderSubtle }]}>
+                      {[
+                        { id: "online", label: `ONLINE (${counts.online})` },
+                        { id: "ingame", label: `TRONG TRẬN (${counts.ingame})` },
+                        { id: "watched", label: `WATCHLIST ★ (${counts.watchedOnline})` },
+                      ].map((seg) => {
+                        const active = radarFilter === seg.id;
+                        return (
+                          <TouchableOpacity
+                            key={seg.id}
+                            onPress={() => setRadarFilter(seg.id)}
+                            style={[
+                              styles.segBtn,
+                              active && { borderBottomColor: theme.primary, borderBottomWidth: 2 },
+                            ]}
+                          >
+                            <Text style={[styles.segText, active && { color: "#FFFFFF" }]}>
+                              {seg.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </>
+                ) : (
+                  <View style={styles.friendsTabHead}>
+                    <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                      <Ionicons name="search" size={15} color={theme.primary} />
+                      <TextInput
+                        value={query}
+                        onChangeText={setQuery}
+                        placeholder="Tìm Riot ID, tướng hoặc chế độ…"
+                        placeholderTextColor="#64748B"
+                        style={styles.searchInput}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        clearButtonMode="while-editing"
+                      />
+                    </View>
+                    <View style={styles.friendsMetaRow}>
+                      <Text style={styles.friendsMetaLabel}>
+                        TỔNG {counts.total} BẠN BÈ · {counts.online} ONLINE · {counts.watchedTotal} ★
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+            }
+            renderItem={({ item }) => (
+              <FriendRow
+                friend={item}
+                theme={theme}
+                nowMs={nowMs}
+                onToggleWatch={handleToggleWatch}
+              />
+            )}
+            ListEmptyComponent={
+              <View style={[styles.emptyBox, { borderColor: theme.borderSubtle, backgroundColor: theme.surface }]}>
+                {status === "booting" || status === "reauth" || status === "connecting" ? (
+                  <>
+                    <ActivityIndicator size="large" color={theme.primary} />
+                    <Text style={styles.emptyTitle}>{statusNote || "Đang đồng bộ Riot XMPP…"}</Text>
+                  </>
+                ) : (
+                  <>
+                    <Ionicons name="radio-outline" size={30} color={theme.primary} />
+                    <Text style={styles.emptyTitle}>
+                      {query
+                        ? "Không tìm thấy bạn bè phù hợp"
+                        : activeTab === "radar" && radarFilter === "ingame"
+                          ? "Chưa có bạn bè nào đang trong trận"
+                          : activeTab === "radar" && radarFilter === "watched"
+                            ? "Chưa có bạn Watchlist ★ nào online"
+                            : "Hiện chưa có bạn bè nào online"}
+                    </Text>
+                    <Text style={styles.emptySub}>
+                      Kéo xuống để làm mới · Danh sách tự cập nhật tức thì qua XMPP.
+                    </Text>
+                  </>
+                )}
+              </View>
+            }
+          />
+        ) : (
+          /* TAB 3: LIVE EVENT TIMELINE (Desktop V2 Notification Timeline style!) */
+          <FlatList
+            data={events}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={[styles.listContent, { paddingBottom: listBottomPadding }]}
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={
+              <View style={styles.feedHeadRow}>
+                <View style={styles.feedHeadLeft}>
+                  <View style={[styles.livePillDot, { backgroundColor: theme.primary }]} />
+                  <Text style={styles.feedHeadTitle}>DÒNG SỰ KIỆN TRỰC TIẾP</Text>
+                </View>
+                {events.length > 0 ? (
+                  <TouchableOpacity onPress={() => setEvents([])}>
+                    <Text style={[styles.feedClearText, { color: theme.primary }]}>XÓA</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            }
+            renderItem={({ item }) => {
+              const dotColor =
+                item.kind === "game"
+                  ? "#F43F5E"
+                  : item.kind === "online"
+                    ? "#10B981"
+                    : item.kind === "system"
+                      ? "#F59E0B"
+                      : "#64748B";
+              return (
+                <View style={[styles.eventRow, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
+                  <View style={[styles.eventNode, { backgroundColor: dotColor }]} />
+                  <View style={styles.eventBody}>
+                    <View style={styles.eventTop}>
+                      <Text style={styles.eventTitle} numberOfLines={1}>
+                        {item.watched ? "★ " : ""}
+                        {item.title}
+                      </Text>
+                      <Text style={styles.eventTime}>{fmtClock(item.ts)}</Text>
+                    </View>
+                    <Text style={styles.eventDetail} numberOfLines={2}>
+                      {item.detail}
+                    </Text>
+                  </View>
+                </View>
+              );
+            }}
+            ListEmptyComponent={
+              <View style={[styles.emptyBox, { borderColor: theme.borderSubtle, backgroundColor: theme.surface }]}>
+                <Ionicons name="pulse-outline" size={30} color={theme.primary} />
+                <Text style={styles.emptyTitle}>Chưa có biến động mới</Text>
+                <Text style={styles.emptySub}>
+                  Mọi lần bạn bè vừa online, vào trận hoặc thoát game trong phiên mở app sẽ hiện trực tiếp tại đây.
+                </Text>
+              </View>
+            }
+          />
+        )}
+      </SafeAreaView>
+
+      {/* Floating Angular V2 Bottom Dock (Frosted Obsidian Glass) */}
+      <View
+        style={[
+          styles.dockOuter,
+          { bottom: dockBottomOffset, borderColor: theme.border },
+        ]}
+      >
+        <BlurView intensity={48} tint="dark" style={[styles.dockBlur, { backgroundColor: theme.surface2 }]}>
+          <LinearGradient
+            colors={["transparent", theme.primary, "transparent"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.dockTopLine}
+          />
+          <View style={styles.dockRow}>
+            {[
+              { id: "radar", label: "RADAR", icon: "radio", badge: counts.online },
+              { id: "friends", label: "BẠN BÈ", icon: "people", badge: 0 },
+              { id: "feed", label: "HOẠT ĐỘNG", icon: "pulse", badge: events.length },
+            ].map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  onPress={() => {
+                    setActiveTab(item.id);
+                    if (settingsRef.current.hapticsEnabled) {
+                      Haptics.selectionAsync().catch(() => {});
+                    }
+                  }}
+                  style={[styles.dockItem, active && { backgroundColor: theme.primarySoft }]}
+                  activeOpacity={0.75}
+                >
+                  {active ? (
+                    <View style={[styles.dockActiveBar, { backgroundColor: theme.primary }]} />
+                  ) : null}
+                  <View style={styles.dockIconWrap}>
+                    <Ionicons
+                      name={active ? item.icon : `${item.icon}-outline`}
+                      size={19}
+                      color={active ? theme.primary : "#94A3B8"}
+                    />
+                    {item.badge > 0 ? (
+                      <View style={[styles.dockBadge, { backgroundColor: item.id === "radar" ? "#10B981" : theme.primary }]}>
+                        <Text style={styles.dockBadgeText}>
+                          {item.badge > 99 ? "99+" : item.badge}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.dockLabel, active && { color: "#FFFFFF" }]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </BlurView>
+      </View>
+
+      {/* Modals & Invisible Auth Bridges */}
       <RiotLoginModal
         visible={loginVisible}
         theme={theme}
@@ -836,7 +1028,7 @@ function MainScreen() {
         onLogout={handleLogout}
         onClose={() => setSettingsVisible(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -849,180 +1041,312 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  header: {
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+  root: { flex: 1 },
+  backdropImg: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: "56%",
   },
-  headerTop: {
+  topAura: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 150,
+  },
+  safe: { flex: 1 },
+  topBarOuter: {
+    marginHorizontal: 12,
+    marginTop: 6,
+    borderWidth: 1,
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  topBarBlur: {
+    position: "relative",
+  },
+  topBarGlow: {
+    height: 1.5,
+    width: "100%",
+  },
+  topBarRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
   },
-  brandCol: { flex: 1, minWidth: 0, paddingRight: 8 },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  hexEmblem: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
+  brandBlock: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
+  },
+  hexBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 2,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  brandTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  brandTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
   },
   brandTitle: {
-    color: "#F8FAFC",
-    fontSize: 15,
+    color: "#FFFFFF",
+    fontSize: 13.5,
     fontWeight: "900",
-    letterSpacing: 1.2,
+    letterSpacing: 1.6,
   },
-  statusBadge: {
+  livePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 5,
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 2,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  statusDotSm: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontSize: 9.5, fontWeight: "800", letterSpacing: 0.7 },
+  livePillDot: { width: 5, height: 5, borderRadius: 3 },
+  livePillText: { fontSize: 8.5, fontWeight: "900", letterSpacing: 0.8 },
   accountSub: {
     color: "#94A3B8",
-    fontSize: 11.5,
-    marginTop: 4,
+    fontSize: 11,
+    marginTop: 2,
   },
-  headerActions: { flexDirection: "row", gap: 8 },
-  iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
+  topActions: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  cmdBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 2,
     borderWidth: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.30)",
     alignItems: "center",
     justifyContent: "center",
   },
-  kpiRow: { flexDirection: "row", gap: 8 },
-  kpiCell: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 9,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  kpiLabel: {
-    color: "#64748B",
-    fontSize: 9.5,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-  },
-  kpiValRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 4,
-    marginTop: 2,
-  },
-  kpiNum: { color: "#F8FAFC", fontSize: 20, fontWeight: "900" },
-  kpiDenom: { color: "#64748B", fontSize: 11.5, fontWeight: "600" },
-  kpiSub: { color: "#94A3B8", fontSize: 10.5, marginTop: 2 },
   toast: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginHorizontal: 14,
-    marginTop: 10,
+    marginHorizontal: 12,
+    marginTop: 8,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 9,
+    paddingVertical: 8,
+    borderRadius: 2,
     borderWidth: 1,
   },
-  toastText: { color: "#F8FAFC", fontSize: 12.5, fontWeight: "700", flex: 1 },
-  banner: {
-    marginHorizontal: 14,
+  toastText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700", flex: 1 },
+  actionBanner: {
+    marginHorizontal: 12,
     marginTop: 10,
     padding: 13,
-    borderRadius: 10,
+    borderRadius: 2,
     borderWidth: 1,
     gap: 8,
   },
-  bannerTitle: { color: "#F8FAFC", fontSize: 14, fontWeight: "800" },
-  bannerDesc: { color: "#CBD5E1", fontSize: 12.5, lineHeight: 18 },
-  bannerBtn: {
+  bannerHeadRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  bannerTitle: { color: "#FFFFFF", fontSize: 12, fontWeight: "900", letterSpacing: 1.1 },
+  bannerDesc: { color: "#CBD5E1", fontSize: 12, lineHeight: 17 },
+  bannerPrimaryBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 2,
     marginTop: 2,
   },
-  bannerBtnText: { color: "#060910", fontSize: 13, fontWeight: "800" },
-  bannerActions: { flexDirection: "row", gap: 8 },
-  bannerBtnSm: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 7,
-  },
-  bannerBtnSmOutline: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 7,
-    borderWidth: 1,
-  },
-  controlsWrap: {
-    paddingHorizontal: 14,
+  bannerPrimaryBtnText: { color: "#05080F", fontSize: 11.5, fontWeight: "900", letterSpacing: 0.9 },
+  bannerBtnRow: { flexDirection: "row", gap: 8 },
+  bannerMiniBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 2 },
+  bannerMiniOutline: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 2, borderWidth: 1 },
+  bannerOutlineText: { color: "#E2E8F0", fontSize: 11.5, fontWeight: "800", letterSpacing: 0.6 },
+  listContent: {
+    paddingHorizontal: 12,
     paddingTop: 10,
-    paddingBottom: 6,
+    flexGrow: 1,
+  },
+  listHeader: {
+    marginBottom: 10,
+    gap: 10,
+  },
+  segRow: {
+    flexDirection: "row",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  segBtn: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 9,
+    borderBottomWidth: 2,
+    borderBottomColor: "transparent",
+  },
+  segText: {
+    color: "#94A3B8",
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.9,
+    fontVariant: ["tabular-nums"],
+  },
+  friendsTabHead: {
     gap: 8,
   },
-  filterRow: { flexDirection: "row", gap: 6 },
-  filterPill: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 7,
-    paddingVertical: 6.5,
-    alignItems: "center",
-  },
-  filterText: { color: "#94A3B8", fontSize: 11, fontWeight: "700" },
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 9,
     borderWidth: 1,
-    borderRadius: 9,
-    paddingHorizontal: 11,
-    height: 38,
+    borderRadius: 2,
+    paddingHorizontal: 12,
+    height: 40,
   },
   searchInput: {
     flex: 1,
-    color: "#F8FAFC",
+    color: "#FFFFFF",
     fontSize: 13,
     paddingVertical: 0,
   },
-  listContent: {
-    paddingHorizontal: 14,
-    paddingTop: 4,
-    paddingBottom: 32,
-    flexGrow: 1,
+  friendsMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
+  friendsMetaLabel: {
+    color: "#94A3B8",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.1,
+    fontVariant: ["tabular-nums"],
+  },
+  feedHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  feedHeadLeft: { flexDirection: "row", alignItems: "center", gap: 7 },
+  feedHeadTitle: { color: "#F8FAFC", fontSize: 11, fontWeight: "900", letterSpacing: 1.4 },
+  feedClearText: { fontSize: 10.5, fontWeight: "900", letterSpacing: 0.9 },
+  eventRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 2,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 7,
+    gap: 11,
+  },
+  eventNode: {
+    width: 8,
+    height: 8,
+    transform: [{ rotate: "45deg" }],
+  },
+  eventBody: { flex: 1, minWidth: 0 },
+  eventTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  eventTitle: { color: "#F8FAFC", fontSize: 13.5, fontWeight: "800", flex: 1 },
+  eventTime: { color: "#64748B", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  eventDetail: { color: "#94A3B8", fontSize: 12, marginTop: 2 },
   emptyBox: {
-    flex: 1,
+    borderWidth: 1,
+    borderRadius: 2,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 56,
-    paddingHorizontal: 24,
+    paddingVertical: 44,
+    paddingHorizontal: 22,
     gap: 8,
+    marginTop: 8,
   },
   emptyTitle: {
-    color: "#CBD5E1",
-    fontSize: 14,
-    fontWeight: "700",
+    color: "#E2E8F0",
+    fontSize: 13.5,
+    fontWeight: "800",
     textAlign: "center",
   },
   emptySub: {
-    color: "#64748B",
+    color: "#94A3B8",
     fontSize: 12,
     textAlign: "center",
     lineHeight: 17,
+  },
+  dockOuter: {
+    position: "absolute",
+    left: 14,
+    right: 14,
+    borderWidth: 1,
+    borderRadius: 2,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOpacity: 0.55,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 12,
+  },
+  dockBlur: {
+    position: "relative",
+  },
+  dockTopLine: {
+    height: 1.5,
+    width: "100%",
+  },
+  dockRow: {
+    flexDirection: "row",
+    height: 58,
+  },
+  dockItem: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    position: "relative",
+  },
+  dockActiveBar: {
+    position: "absolute",
+    top: 0,
+    left: "24%",
+    right: "24%",
+    height: 2,
+  },
+  dockIconWrap: {
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dockBadge: {
+    position: "absolute",
+    top: -4,
+    right: -13,
+    minWidth: 16,
+    height: 14,
+    borderRadius: 2,
+    paddingHorizontal: 3,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dockBadgeText: {
+    color: "#05080F",
+    fontSize: 8.5,
+    fontWeight: "900",
+    fontVariant: ["tabular-nums"],
+  },
+  dockLabel: {
+    color: "#94A3B8",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.0,
   },
 });

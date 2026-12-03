@@ -107,6 +107,12 @@ export class ChampionMap {
     return `https://ddragon.leagueoflegends.com/cdn/${this.version}/img/champion/${internal}.png`;
   }
 
+  splashUrl(idOrName) {
+    const internal = this.resolveInternal(idOrName);
+    if (!internal) return null;
+    return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${internal}_0.jpg`;
+  }
+
   profileIconUrl(iconId) {
     const id = Number(iconId);
     if (!Number.isFinite(id) || id <= 0 || !this.version) return null;

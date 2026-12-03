@@ -2,12 +2,12 @@ import React, { useEffect, useRef } from "react";
 import {
   ActivityIndicator,
   Modal,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
 import { AUTHORIZE_URL, REDIRECT_URI, parseTokenFromRedirect } from "../riot/rso";
@@ -41,52 +41,56 @@ export function RiotLoginModal({ visible, theme, onSuccess, onCancel }) {
       presentationStyle="pageSheet"
       onRequestClose={onCancel}
     >
-      <SafeAreaView style={[styles.modalRoot, { backgroundColor: theme.bg }]}>
-        <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-          <View style={styles.modalTitleRow}>
-            <Ionicons name="shield-checkmark" size={18} color={theme.primary} />
-            <Text style={styles.modalTitle}>Đăng nhập Riot Games</Text>
-          </View>
-          <TouchableOpacity onPress={onCancel} style={styles.closeBtn} hitSlop={10}>
-            <Ionicons name="close" size={22} color="#CBD5E1" />
-          </TouchableOpacity>
-        </View>
-
-        <View style={[styles.tipBar, { backgroundColor: theme.primarySoft, borderBottomColor: theme.border }]}>
-          <Ionicons name="information-circle-outline" size={15} color={theme.primary} />
-          <Text style={styles.tipText}>
-            Tích <Text style={{ fontWeight: "700", color: "#F8FAFC" }}>Stay signed in</Text> để lần sau mở app tự kết nối không cần đăng nhập lại.
-          </Text>
-        </View>
-
-        <WebView
-          source={{ uri: AUTHORIZE_URL }}
-          sharedCookiesEnabled
-          thirdPartyCookiesEnabled
-          incognito={false}
-          startInLoadingState
-          renderLoading={() => (
-            <View style={[styles.loadingOverlay, { backgroundColor: theme.bg }]}>
-              <ActivityIndicator size="large" color={theme.primary} />
-              <Text style={styles.loadingText}>Đang mở trang đăng nhập Riot…</Text>
+      <SafeAreaProvider>
+        <SafeAreaView style={[styles.modalRoot, { backgroundColor: theme.bg }]} edges={["top", "bottom"]}>
+          <View style={[styles.modalHeader, { borderBottomColor: theme.border, backgroundColor: theme.surfaceSolid }]}>
+            <View style={styles.modalTitleRow}>
+              <View style={[styles.headerEmblem, { borderColor: theme.primary, backgroundColor: theme.primarySoft }]}>
+                <Ionicons name="shield-checkmark" size={14} color={theme.primary} />
+              </View>
+              <Text style={styles.modalTitle}>ĐĂNG NHẬP RIOT GAMES</Text>
             </View>
-          )}
-          onShouldStartLoadWithRequest={(req) => {
-            if (tryCaptureUrl(req?.url)) {
-              return false;
-            }
-            return true;
-          }}
-          onNavigationStateChange={(nav) => {
-            tryCaptureUrl(nav?.url);
-          }}
-          onError={(ev) => {
-            // iOS WKWebView may emit a localhost connection error right on redirect;
-            // capture the fragment URL if present!
-            tryCaptureUrl(ev?.nativeEvent?.url);
-          }}
-        />
-      </SafeAreaView>
+            <TouchableOpacity onPress={onCancel} style={styles.closeBtn} hitSlop={10}>
+              <Ionicons name="close" size={22} color="#CBD5E1" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={[styles.tipBar, { backgroundColor: theme.primarySoft, borderBottomColor: theme.borderSubtle }]}>
+            <Ionicons name="information-circle-outline" size={15} color={theme.primary} />
+            <Text style={styles.tipText}>
+              Tích <Text style={{ fontWeight: "700", color: "#F8FAFC" }}>Stay signed in</Text> để lần sau mở app tự kết nối không cần đăng nhập lại.
+            </Text>
+          </View>
+
+          <WebView
+            source={{ uri: AUTHORIZE_URL }}
+            sharedCookiesEnabled
+            thirdPartyCookiesEnabled
+            incognito={false}
+            startInLoadingState
+            renderLoading={() => (
+              <View style={[styles.loadingOverlay, { backgroundColor: theme.bg }]}>
+                <ActivityIndicator size="large" color={theme.primary} />
+                <Text style={styles.loadingText}>Đang mở trang đăng nhập Riot…</Text>
+              </View>
+            )}
+            onShouldStartLoadWithRequest={(req) => {
+              if (tryCaptureUrl(req?.url)) {
+                return false;
+              }
+              return true;
+            }}
+            onNavigationStateChange={(nav) => {
+              tryCaptureUrl(nav?.url);
+            }}
+            onError={(ev) => {
+              // iOS WKWebView may emit a localhost connection error right on redirect;
+              // capture the fragment URL if present!
+              tryCaptureUrl(ev?.nativeEvent?.url);
+            }}
+          />
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }
@@ -188,13 +192,21 @@ const styles = StyleSheet.create({
   modalTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 9,
+  },
+  headerEmblem: {
+    width: 26,
+    height: 26,
+    borderRadius: 2,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   modalTitle: {
     color: "#F8FAFC",
-    fontSize: 16,
-    fontWeight: "700",
-    letterSpacing: 0.3,
+    fontSize: 12.5,
+    fontWeight: "900",
+    letterSpacing: 1.3,
   },
   closeBtn: {
     padding: 4,

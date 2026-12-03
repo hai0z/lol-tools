@@ -135,9 +135,9 @@ export function summarizePresence(detail, championMap) {
   const isChampSel = gameStatus === "championSelect";
 
   const champion = !isOutOfGame && !isHosting && !isQueueing ? resolveChampion(detail, championMap) : null;
-  const championIcon = champion
-    ? championMap?.iconUrl?.(detail.championId || detail.skinname || detail.championName || champion) || null
-    : null;
+  const champLookup = detail.championId || detail.skinname || detail.championName || champion;
+  const championIcon = champion ? championMap?.iconUrl?.(champLookup) || null : null;
+  const championSplash = champion ? championMap?.splashUrl?.(champLookup) || null : null;
   const ptyQueueId = parsePartyQueueId(detail.pty);
   const rawQueue =
     queueLabel(detail.queueId) ||
@@ -165,6 +165,7 @@ export function summarizePresence(detail, championMap) {
   return {
     champion,
     championIcon,
+    championSplash,
     queue,
     rank,
     gameStatus,

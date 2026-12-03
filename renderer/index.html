@@ -1,9 +1,13 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="business">
+<html lang="vi" data-theme="demacia">
 
 <head>
   <meta charset="UTF-8">
   <title>LoL Tracker</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
@@ -11,411 +15,1026 @@
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 
   <link rel="stylesheet" href="style.css">
+  <script>
+    try {
+      const saved = localStorage.getItem("lol-tracker-theme");
+      if (saved) document.documentElement.setAttribute("data-theme", saved);
+      const savedVer = localStorage.getItem("lol-tracker-ui-version");
+      if (savedVer === "v2" || savedVer === "v3") {
+        document.documentElement.setAttribute("data-ui-version", "v2");
+      } else {
+        document.documentElement.setAttribute("data-ui-version", "v1");
+      }
+    } catch {}
+  </script>
 </head>
 
-<body class="bg-base-100 text-base-content h-screen overflow-hidden flex flex-col font-sans text-[13px]">
+<body class="h-screen overflow-hidden flex flex-col text-[13px] select-none app-frame">
 
-  <!-- Header strip: brand + 4 KPI tiles + status -->
-  <header class="flex-none border-b border-base-300 bg-base-200">
-    <div class="flex items-stretch h-12">
-      <!-- Brand -->
-      <div class="flex items-center gap-2 px-4 border-r border-base-300 min-w-[180px]">
-        <i data-lucide="swords" class="w-4 h-4 text-warning"></i>
-        <span class="font-semibold tracking-wide text-warning uppercase text-xs">LoL Tracker</span>
-      </div>
+  <!-- Main Workspace: Sidebar + Content Column -->
+  <div class="app-shell flex-1 flex overflow-hidden">
 
-      <!-- KPI tiles -->
-      <div class="flex-1 flex items-stretch divide-x divide-base-300 overflow-x-auto">
-        <div class="kpi-tile">
-          <div class="kpi-label">Online</div>
-          <div class="kpi-value" id="kpi-online"><span class="text-success">0</span></div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Watching</div>
-          <div class="kpi-value" id="kpi-watching"><span class="text-warning">0</span></div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">In-game</div>
-          <div class="kpi-value" id="kpi-ingame"><span class="text-error">0</span></div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Events 24h</div>
-          <div class="kpi-value" id="kpi-events">0</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Last event</div>
-          <div class="kpi-value text-base-content/70" id="kpi-last">—</div>
-        </div>
-      </div>
-
-      <!-- Status -->
-      <div class="flex items-center gap-2 px-4 border-l border-base-300">
-        <span id="status-dot" class="inline-block w-2 h-2 rounded-full bg-warning animate-pulse"></span>
-        <span id="status" class="text-xs uppercase tracking-wider text-base-content/70">Connecting…</span>
-      </div>
-    </div>
-  </header>
-
-  <!-- Body: sidebar + main -->
-  <div class="flex-1 flex overflow-hidden">
-
-    <!-- Sidebar (icon-only, hover labels) -->
+    <!-- Left Navigation Rail -->
     <aside class="sidebar">
-      <ul class="flex-1 py-2" id="sidebar-nav">
-        <li><a class="nav-item" data-tab="dashboard" title="Dashboard">
-          <i data-lucide="layout-dashboard"></i><span class="nav-label">Dashboard</span>
-        </a></li>
-        <li><a class="nav-item" data-tab="notifications" title="Notifications">
-          <i data-lucide="bell"></i><span class="nav-label">Notifications</span>
-          <span class="badge badge-error badge-xs ml-auto" id="noti-badge" hidden>0</span>
-        </a></li>
-        <li><a class="nav-item" data-tab="friends" title="Friends">
-          <i data-lucide="users"></i><span class="nav-label">Friends</span>
-        </a></li>
-        <li><a class="nav-item" data-tab="matches" title="Matches">
-          <i data-lucide="scroll-text"></i><span class="nav-label">Matches</span>
-        </a></li>
-        <li><a class="nav-item" data-tab="tierlist" title="Tier List">
-          <i data-lucide="trophy"></i><span class="nav-label">Tier list</span>
-        </a></li>
-        <li><a class="nav-item" data-tab="settings" title="Settings">
-          <i data-lucide="settings"></i><span class="nav-label">Settings</span>
-        </a></li>
+      <!-- Brand (draggable region) -->
+      <div class="drag-region flex items-center gap-3 px-4 h-[58px] border-b border-primary/15">
+        <div class="brand-mark-wrap">
+          <div class="brand-mark">
+            <i data-lucide="swords" class="w-4 h-4 text-warning"></i>
+          </div>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="font-display font-bold tracking-wider uppercase text-[14.5px] leading-tight truncate">LoL Tracker</div>
+          <div id="brand-theme-sub" class="font-mono text-[9.5px] text-primary/80 tracking-widest uppercase">DEMACIA // PRO</div>
+        </div>
+      </div>
+
+      <!-- Nav links -->
+      <ul class="flex-1" id="sidebar-nav">
+        <li>
+          <a class="nav-item" data-tab="dashboard" title="Tổng quan">
+            <i data-lucide="layout-grid"></i>
+            <span class="nav-label flex-1">Tổng quan</span>
+            <span class="badge badge-success badge-soft badge-xs tabular-nums" id="sidebar-online-badge" hidden>0</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-item" data-tab="scout" title="Soi Trận 5v5 (Live Match Scout)">
+            <i data-lucide="radar"></i>
+            <span class="nav-label flex-1">Soi Trận</span>
+            <span class="badge badge-success badge-soft badge-xs font-display uppercase" id="sidebar-scout-badge" hidden>LIVE</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-item" data-tab="notifications" title="Thông báo">
+            <i data-lucide="bell"></i>
+            <span class="nav-label flex-1">Thông báo</span>
+            <span class="badge badge-error badge-xs tabular-nums" id="noti-badge" hidden>0</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-item" data-tab="friends" title="Bạn bè">
+            <i data-lucide="users"></i>
+            <span class="nav-label flex-1">Bạn bè</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-item" data-tab="matches" title="Lịch sử đấu">
+            <i data-lucide="history"></i>
+            <span class="nav-label flex-1">Lịch sử đấu</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-item" data-tab="rivals" title="Người cũ / Sổ thù vặt">
+            <i data-lucide="crosshair"></i>
+            <span class="nav-label flex-1">Người cũ</span>
+            <span class="badge badge-warning badge-soft badge-xs tabular-nums" id="sidebar-rivals-badge" hidden>0</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-item" data-tab="deceive" title="Chế độ Ẩn danh (Full Deceive)">
+            <i data-lucide="eye-off"></i>
+            <span class="nav-label flex-1">Ẩn danh</span>
+            <span class="badge badge-info badge-soft badge-xs font-display uppercase" id="sidebar-deceive-badge" hidden>ON</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-item" data-tab="settings" title="Cài đặt">
+            <i data-lucide="sliders-horizontal"></i>
+            <span class="nav-label flex-1">Cài đặt</span>
+          </a>
+        </li>
       </ul>
-      <div class="sidebar-footer">v1.0 · XMPP+LCU</div>
+
+      <!-- Sidebar Footer: Summoner Dog-Tag -->
+      <div class="sidebar-footer">
+        <div id="sidebar-account" class="dogtag-card flex items-center gap-2.5">
+          <i data-lucide="shield-check" class="w-4 h-4 text-warning flex-none"></i>
+          <div class="min-w-0 flex-1">
+            <div id="sidebar-account-name" class="font-display text-[12px] font-bold tracking-wide text-base-content truncate">Chưa kết nối</div>
+            <div id="sidebar-account-sub" class="font-mono text-[9.5px] text-primary/70 truncate">XMPP · LCU · TELE</div>
+          </div>
+        </div>
+      </div>
     </aside>
 
-    <!-- Main -->
-    <main class="flex-1 overflow-y-auto bg-base-100">
+    <!-- Right Content Area -->
+    <div class="app-main-col flex-1 flex flex-col min-w-0 overflow-hidden">
 
-      <!-- =========================================================
-           DASHBOARD
-           ========================================================= -->
-      <section class="page active" data-tab="dashboard">
-        <div class="grid grid-cols-12 gap-px bg-base-300">
+      <!-- Contextual Broadcast Topbar (draggable custom titlebar) -->
+      <header class="topbar drag-region flex-none flex items-center justify-between gap-4 pl-5 pr-2.5">
+        <div class="min-w-0">
+          <h1 id="page-title" class="font-display text-[17px] font-bold uppercase tracking-wider leading-tight">Tổng quan</h1>
+          <p id="page-subtitle" class="text-[11px] text-base-content/55 truncate">Theo dõi bạn bè online, phe Xanh/Đỏ ARAM và nhật ký trực tiếp</p>
+        </div>
 
-          <!-- Friend table column (8/12) -->
-          <div class="col-span-12 xl:col-span-8 bg-base-100 min-h-[60vh]">
-            <div class="section-header">
-              <div class="flex items-center gap-2">
-                <i data-lucide="users" class="w-3.5 h-3.5 text-base-content/60"></i>
-                <span>Friends online</span>
-                <span class="text-base-content/40" id="online-summary">—</span>
+        <div class="no-drag flex items-center gap-2 flex-none">
+          <button type="button" id="topbar-launch-game" class="launch-game-btn" title="Khởi chạy trực tiếp League of Legends (bỏ qua màn hình Riot Client)">
+            <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+            <span id="topbar-launch-game-text">Mở Game</span>
+          </button>
+          <button type="button" id="topbar-deceive-pill" class="deceive-topbar-pill offline" title="Chế độ Ẩn danh Deceive (click để chuyển nhanh Offline / Mobile / Online)" hidden>
+            <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+            <span id="topbar-deceive-text">ẨN OFFLINE</span>
+          </button>
+          <div id="topbar-team-side" class="team-side-pill blue" hidden>
+            <span class="team-side-dot"></span>
+            <span id="topbar-team-side-text">PHE XANH</span>
+          </div>
+          <button id="header-riot-login" class="btn btn-warning btn-xs gap-1.5" hidden>
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+            Đăng nhập Riot
+          </button>
+          <div class="ui-version-switch" id="topbar-version-switch" title="Chuyển nhanh diện mạo: V1 (Tactical HUD) · V2 (Cinematic Runeterra)">
+            <button type="button" class="ui-ver-btn" data-ui-ver="v1">V1</button>
+            <button type="button" class="ui-ver-btn" data-ui-ver="v2">V2</button>
+          </div>
+          <button type="button" id="topbar-theme-btn" class="theme-cycle-btn" title="Đổi vùng đất Runeterra (click để chuyển nhanh)">
+            <i data-lucide="compass" class="w-3.5 h-3.5 text-primary"></i>
+            <span id="topbar-theme-label">Demacia</span>
+          </button>
+          <div class="live-status-chip">
+            <span id="status-dot" class="inline-block w-2 h-2 rounded-full bg-warning animate-pulse"></span>
+            <span id="status" class="font-display text-[11px] font-bold uppercase tracking-widest text-base-content/85">Connecting…</span>
+          </div>
+
+          <!-- Custom Hextech Window Controls -->
+          <div class="win-controls">
+            <button type="button" id="win-min" class="win-btn" title="Thu nhỏ">
+              <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" id="win-max" class="win-btn" title="Phóng to / Khôi phục">
+              <i data-lucide="square" class="w-3 h-3"></i>
+            </button>
+            <button type="button" id="win-close" class="win-btn win-btn-close" title="Ẩn xuống khay hệ thống">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Auth Alert Banner (visible when Riot login is required) -->
+      <div id="auth-banner" role="alert" class="alert alert-warning alert-soft rounded-none border-x-0 border-t-0 border-b border-warning/25 py-2.5 px-5 text-xs flex-none" hidden>
+        <i data-lucide="shield-alert" class="w-4 h-4 flex-none"></i>
+        <span id="auth-banner-text" class="flex-1">Chưa đăng nhập Riot. Đăng nhập 1 lần (tích Stay signed in) để app tự theo dõi bạn bè và gửi Telegram kể cả khi tắt Riot Client.</span>
+        <button id="banner-riot-login" class="btn btn-warning btn-xs gap-1.5">
+          <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+          Đăng nhập Riot
+        </button>
+      </div>
+
+      <!-- Scrollable Main Viewport -->
+      <main class="flex-1 overflow-y-auto p-5">
+
+        <!-- =========================================================
+             DASHBOARD
+             ========================================================= -->
+        <section class="page active space-y-5" data-tab="dashboard">
+          <!-- Live ARAM Team Side Banner (shown during ARAM champ select & game) -->
+          <div id="aram-side-card" class="team-side-banner blue" hidden></div>
+
+          <!-- Top Hero Group: V1 stacks full-width; V2 pairs Spotlight + Unified Hextech Radar Panel -->
+          <div class="dash-v2-hero space-y-5">
+            <!-- Unified Friend Radar Panel (cohesive twin panel alongside Hero Card) -->
+            <div class="dash-radar-card bento-card" id="dash-radar-card">
+              <div class="bento-header">
+                <div class="bento-title">
+                  <i data-lucide="radar" class="w-4 h-4 text-primary"></i>
+                  <span>Radar bạn bè</span>
+                </div>
+                <div class="radar-header-meta">
+                  <span class="radar-live-dot" id="radar-live-dot"></span>
+                  <span id="radar-total-friends">0 bạn bè</span>
+                </div>
               </div>
-              <div class="flex items-center gap-2 text-[10px] text-base-content/40 uppercase tracking-wider">
-                <label class="flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" id="dash-only-watched" class="checkbox checkbox-xs checkbox-warning">
-                  <span>Watched only</span>
-                </label>
+
+              <div class="radar-body">
+                <!-- Primary Row: Online + In-Game -->
+                <div class="radar-row radar-row-primary">
+                  <button type="button" class="radar-cell" data-kpi-action="filter-all" title="Bấm để xem tất cả bạn bè đang online">
+                    <div class="radar-cell-label">
+                      <span class="radar-dot dot-emerald"></span>
+                      <span>Đang online</span>
+                    </div>
+                    <div class="radar-cell-value-row">
+                      <span class="radar-value" id="kpi-online">0</span>
+                      <span class="radar-denom" id="kpi-online-denom"></span>
+                    </div>
+                    <div class="radar-cell-sub" id="kpi-online-sub">Trong danh sách bạn bè</div>
+                  </button>
+
+                  <button type="button" class="radar-cell" data-kpi-action="filter-ingame" title="Bấm để lọc bạn bè đang trong trận">
+                    <div class="radar-cell-label">
+                      <span class="radar-dot dot-crimson"></span>
+                      <span>Đang trong trận</span>
+                    </div>
+                    <div class="radar-cell-value-row">
+                      <span class="radar-value" id="kpi-ingame">0</span>
+                      <span class="radar-denom" id="kpi-ingame-pct"></span>
+                    </div>
+                    <div class="radar-cell-sub" id="kpi-ingame-sub">Chưa có ai trong trận</div>
+                  </button>
+                </div>
+
+                <!-- Unified Proportional Activity Strip -->
+                <div class="radar-ratio-band">
+                  <div class="radar-ratio-head">
+                    <div class="radar-ratio-legend">
+                      <span class="radar-legend-item"><span class="radar-dot dot-crimson"></span><span id="radar-leg-ingame">0 đang đánh</span></span>
+                      <span class="radar-legend-sep">·</span>
+                      <span class="radar-legend-item"><span class="radar-dot dot-emerald"></span><span id="radar-leg-idle">0 ngoài trận</span></span>
+                    </div>
+                    <span class="radar-ratio-pct" id="radar-ratio-pct">0% in-game</span>
+                  </div>
+                  <div class="radar-ratio-track" role="img" aria-label="Tỷ lệ bạn bè đang trong trận và ngoài trận">
+                    <div class="radar-ratio-seg seg-ingame" id="radar-seg-ingame" style="width:0%"></div>
+                    <div class="radar-ratio-seg seg-idle" id="radar-seg-idle" style="width:0%"></div>
+                  </div>
+                </div>
+
+                <!-- Secondary Row: Watchlist + Recent Activity -->
+                <div class="radar-row radar-row-secondary">
+                  <button type="button" class="radar-cell" data-kpi-action="filter-watched" title="Bấm để lọc bạn bè trong Watchlist">
+                    <div class="radar-cell-label">
+                      <span class="radar-dot dot-gold"></span>
+                      <span>Đang theo dõi</span>
+                    </div>
+                    <div class="radar-cell-value-row">
+                      <span class="radar-value radar-value-sm" id="kpi-watching">0</span>
+                      <span class="radar-denom" id="kpi-watching-denom">/ 0</span>
+                    </div>
+                    <div class="radar-cell-sub" id="kpi-watching-sub">Watchlist Telegram</div>
+                  </button>
+
+                  <button type="button" class="radar-cell" data-kpi-action="open-notifications" title="Bấm để mở lịch sử Thông báo">
+                    <div class="radar-cell-label">
+                      <span class="radar-dot dot-primary"></span>
+                      <span>Gần nhất</span>
+                      <svg class="radar-cell-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+                        <path d="M6 3.5L10.5 8L6 12.5" />
+                      </svg>
+                    </div>
+                    <div class="radar-cell-value-row">
+                      <span class="radar-value radar-value-sm" id="kpi-last">—</span>
+                    </div>
+                    <div class="radar-cell-sub"><span id="kpi-events" class="font-semibold text-base-content/85">0</span> sự kiện trong 24h</div>
+                  </button>
+                </div>
               </div>
             </div>
+
+            <!-- Personal Daily Stats Card ("Hôm nay tôi đánh thế nào?") -->
+            <div class="dash-self-card bento-card" id="self-today-card">
+              <div class="bento-header">
+                <div class="bento-title">
+                  <i data-lucide="flame" class="w-4 h-4 text-warning"></i>
+                  <span>Phong độ của bạn</span>
+                  <span id="self-streak-badge" class="badge badge-xs font-display uppercase" hidden></span>
+                </div>
+                <div class="self-header-controls flex items-center gap-1">
+                  <div class="flex items-center gap-0.5 p-0.5 bg-base-100/70 border border-primary/20" id="self-range-group">
+                    <button type="button" class="tier-pill-btn active" data-self-range="today">Hôm nay</button>
+                    <button type="button" class="tier-pill-btn" data-self-range="recent" title="10 trận gần nhất">10 trận</button>
+                  </div>
+                  <button type="button" id="btn-hero-style" class="btn btn-ghost btn-xs self-hdr-icon-btn" title="Đổi kiểu giao diện Phong độ (4 phong cách)">
+                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" id="btn-cycle-region-champ" class="btn btn-ghost btn-xs self-hdr-icon-btn" title="Đổi nhanh ảnh tướng đại diện của vùng này">
+                    <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" id="btn-refresh-self-stats" class="btn btn-ghost btn-xs self-hdr-icon-btn" title="Cập nhật thống kê cá nhân">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <!-- Collapsible 1-click Hero Card Design Style Switcher -->
+              <div id="hero-style-bar" class="hero-style-bar" hidden>
+                <span class="hero-style-bar-lbl">Kiểu hiển thị</span>
+                <div class="hero-style-pills">
+                  <button type="button" class="hero-style-pill active" data-hero-style-pick="spotlight">Spotlight</button>
+                  <button type="button" class="hero-style-pill" data-hero-style-pick="broadcast">Esports HUD</button>
+                  <button type="button" class="hero-style-pill" data-hero-style-pick="dossier">Thẻ Hồ Sơ</button>
+                  <button type="button" class="hero-style-pill" data-hero-style-pick="minimal">Tối giản</button>
+                </div>
+                <button type="button" id="btn-hero-style-close" class="hero-style-close" title="Thu gọn">
+                  <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+              </div>
+              <div id="self-profile-bar" class="self-profile-bar"></div>
+              <div id="self-stats-body" class="self-stats-bar">
+                <span class="text-xs muted">Đang tải phong độ cá nhân…</span>
+              </div>
+              <div id="self-live-ribbon" class="self-live-ribbon" hidden></div>
+            </div>
+          </div>
+
+          <!-- Main Bento Grid (7 / 5 split: zero horizontal scroll + readable live feed) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- Friends Online Card (7/12) -->
+            <div class="lg:col-span-7 bento-card flex flex-col min-h-[380px]">
+              <div class="bento-header">
+                <div class="bento-title">
+                  <i data-lucide="users" class="w-4 h-4 text-primary"></i>
+                  <span>Bạn bè online</span>
+                  <span class="badge badge-ghost badge-xs tabular-nums" id="online-summary">0</span>
+                </div>
+                <div class="flex items-center gap-0.5 p-0.5 bg-base-100/70 border border-primary/20 flex-none" id="dash-filter-group">
+                  <button type="button" class="tier-pill-btn active" data-dash-filter="all">Tất cả</button>
+                  <button type="button" class="tier-pill-btn" data-dash-filter="ingame">In-game</button>
+                  <button type="button" class="tier-pill-btn" data-dash-filter="watched">Watchlist</button>
+                </div>
+              </div>
+              <div class="flex-1 overflow-y-auto overflow-x-hidden">
+                <table class="dense-table dash-friends-table">
+                  <thead>
+                    <tr>
+                      <th>Người chơi</th>
+                      <th>Hoạt động</th>
+                      <th>Trạng thái</th>
+                      <th class="text-right">Phút</th>
+                    </tr>
+                  </thead>
+                  <tbody id="online-list"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Live Activity Feed Card (5/12) -->
+            <div class="lg:col-span-5 bento-card flex flex-col min-h-[380px] max-h-[540px]">
+              <div class="bento-header">
+                <div class="bento-title">
+                  <i data-lucide="activity" class="w-4 h-4 text-warning"></i>
+                  <span>Nhật ký trực tiếp</span>
+                </div>
+                <span class="badge badge-ghost badge-xs uppercase tracking-wider">Real-time</span>
+              </div>
+              <ul class="flex-1 overflow-y-auto" id="event-log"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             NOTIFICATIONS (Unified Hextech Timeline)
+             ========================================================= -->
+        <section class="page space-y-4" data-tab="notifications">
+          <div class="bento-card noti-panel">
+            <div class="bento-header noti-header">
+              <div class="bento-title">
+                <i data-lucide="bell" class="w-4 h-4 text-primary"></i>
+                <span>Lịch sử thông báo</span>
+                <span class="badge badge-ghost badge-xs tabular-nums" id="noti-count">0</span>
+              </div>
+
+              <div class="noti-header-controls">
+                <label class="noti-search-box">
+                  <i data-lucide="search" class="w-3.5 h-3.5 opacity-45 flex-none"></i>
+                  <input type="search" id="noti-search" placeholder="Tìm nhanh…" autocomplete="off">
+                </label>
+                <button type="button" class="btn btn-ghost btn-xs gap-1 text-base-content/55 hover:text-error" id="noti-clear" title="Xóa toàn bộ lịch sử thông báo">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>Xóa</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="noti-filter-strip" id="noti-filter-group">
+              <button type="button" class="noti-seg-btn active" data-noti-kind="all">
+                <span>Tất cả</span>
+                <span class="noti-seg-count" data-kind-count="all">0</span>
+              </button>
+              <button type="button" class="noti-seg-btn" data-noti-kind="in-game">
+                <span class="radar-dot dot-primary"></span>
+                <span>Vào trận</span>
+                <span class="noti-seg-count" data-kind-count="in-game">0</span>
+              </button>
+              <button type="button" class="noti-seg-btn" data-noti-kind="champ-select">
+                <span class="radar-dot dot-gold"></span>
+                <span>Chọn tướng</span>
+                <span class="noti-seg-count" data-kind-count="champ-select">0</span>
+              </button>
+              <button type="button" class="noti-seg-btn" data-noti-kind="post-game">
+                <span class="radar-dot dot-info"></span>
+                <span>Sau trận</span>
+                <span class="noti-seg-count" data-kind-count="post-game">0</span>
+              </button>
+              <button type="button" class="noti-seg-btn" data-noti-kind="online">
+                <span class="radar-dot dot-emerald"></span>
+                <span>Online</span>
+                <span class="noti-seg-count" data-kind-count="online">0</span>
+              </button>
+              <button type="button" class="noti-seg-btn" data-noti-kind="system">
+                <span class="radar-dot dot-muted"></span>
+                <span>Hệ thống</span>
+                <span class="noti-seg-count" data-kind-count="system">0</span>
+              </button>
+            </div>
+
+            <ul id="noti-list" class="noti-feed"></ul>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             FRIENDS
+             ========================================================= -->
+        <section class="page space-y-4" data-tab="friends">
+          <div class="bento-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+              <label class="input input-sm flex items-center gap-2 w-full sm:w-64">
+                <i data-lucide="search" class="w-3.5 h-3.5 opacity-50"></i>
+                <input type="search" id="friend-search" placeholder="Tìm bạn theo Riot ID…" class="grow text-xs">
+              </label>
+              <label class="filter-chip">
+                <input type="checkbox" id="filter-online" class="checkbox checkbox-xs checkbox-success">
+                <span>Chỉ online</span>
+              </label>
+              <label class="filter-chip">
+                <input type="checkbox" id="filter-watched" class="checkbox checkbox-xs checkbox-warning">
+                <span>Chỉ đã theo dõi</span>
+              </label>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-base-content/50">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-warning"></i>
+              <span>Click vào dòng để bật/tắt theo dõi Telegram</span>
+              <span class="badge badge-ghost badge-xs tabular-nums" id="friends-count">—</span>
+            </div>
+          </div>
+
+          <div class="bento-card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="dense-table friends-table">
+                <thead>
+                  <tr>
+                    <th class="w-20 text-center">Theo dõi</th>
+                    <th>Người chơi</th>
+                    <th>Trạng thái</th>
+                    <th>Tướng</th>
+                    <th>Chế độ</th>
+                    <th class="text-right">Thời gian</th>
+                  </tr>
+                </thead>
+                <tbody id="friend-grid"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             MATCHES (Esports Match Feed & Item Icons)
+             ========================================================= -->
+        <section class="page space-y-4" data-tab="matches">
+          <div class="bento-card match-shell">
+            <div class="bento-header match-header">
+              <div class="match-picker-group">
+                <i data-lucide="history" class="w-4 h-4 text-primary flex-none"></i>
+                <select id="match-friend-pick" class="match-select"></select>
+                <button type="button" id="match-refresh-btn" class="btn btn-ghost btn-xs px-1.5" title="Tải lại 10 trận gần nhất">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-0.5 p-0.5 bg-base-100/70 border border-primary/20 flex-none" id="match-queue-filter">
+                <button type="button" class="tier-pill-btn active" data-match-queue="all">Tất cả</button>
+                <button type="button" class="tier-pill-btn" data-match-queue="aram">ARAM</button>
+                <button type="button" class="tier-pill-btn" data-match-queue="ranked">Ranked</button>
+                <button type="button" class="tier-pill-btn" data-match-queue="other">Khác</button>
+              </div>
+            </div>
+
+            <div id="match-summary-bar" class="match-summary-strip" hidden></div>
+
+            <div id="match-list" class="match-feed"></div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             RIVALS ("NGƯỜI CŨ / SỔ THÙ VẶT")
+             ========================================================= -->
+        <section class="page space-y-4" data-tab="rivals">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="kpi-card accent-cyan">
+              <div class="kpi-card-top">
+                <span class="kpi-label">Tổng người đã gặp</span>
+                <span class="kpi-icon tone-primary"><i data-lucide="users" class="w-3.5 h-3.5"></i></span>
+              </div>
+              <div class="kpi-value text-primary" id="rival-kpi-total">0</div>
+              <div class="kpi-sub">Lưu tự động sau mỗi trận</div>
+            </div>
+            <div class="kpi-card accent-gold">
+              <div class="kpi-card-top">
+                <span class="kpi-label">Gặp lại ≥ 2 trận</span>
+                <span class="kpi-icon tone-warning"><i data-lucide="repeat" class="w-3.5 h-3.5"></i></span>
+              </div>
+              <div class="kpi-value text-warning" id="rival-kpi-repeat">0</div>
+              <div class="kpi-sub">Tự báo khi chung trận mới</div>
+            </div>
+            <div class="kpi-card accent-emerald">
+              <div class="kpi-card-top">
+                <span class="kpi-label">Đã gắn ghi chú</span>
+                <span class="kpi-icon tone-success"><i data-lucide="tag" class="w-3.5 h-3.5"></i></span>
+              </div>
+              <div class="kpi-value text-success" id="rival-kpi-noted">0</div>
+              <div class="kpi-sub">Click vào dòng để ghi chú</div>
+            </div>
+            <div class="kpi-card accent-crimson">
+              <div class="kpi-card-top">
+                <span class="kpi-label">Khắc tinh gần nhất</span>
+                <span class="kpi-icon tone-error"><i data-lucide="skull" class="w-3.5 h-3.5"></i></span>
+              </div>
+              <div class="kpi-value text-error text-lg truncate" id="rival-kpi-nemesis">—</div>
+              <div class="kpi-sub">Đối thủ hay thắng bạn</div>
+            </div>
+          </div>
+
+          <div class="bento-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+              <label class="input input-sm flex items-center gap-2 w-full sm:w-64">
+                <i data-lucide="search" class="w-3.5 h-3.5 opacity-50"></i>
+                <input type="search" id="rival-search" placeholder="Tìm Riot ID, tướng, ghi chú…" class="grow text-xs">
+              </label>
+              <div class="flex flex-wrap items-center gap-0.5 p-0.5 bg-base-100/70 border border-primary/20" id="rival-filter-group">
+                <button type="button" class="tier-pill-btn active" data-rival-filter="all">Tất cả</button>
+                <button type="button" class="tier-pill-btn" data-rival-filter="repeat">Gặp nhiều</button>
+                <button type="button" class="tier-pill-btn" data-rival-filter="noted">Có ghi chú</button>
+                <button type="button" class="tier-pill-btn" data-rival-filter="ally">Đồng đội</button>
+                <button type="button" class="tier-pill-btn" data-rival-filter="enemy">Đối thủ</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-none">
+              <button type="button" id="rival-sync-btn" class="btn btn-primary btn-xs gap-1.5 font-display uppercase tracking-wider" title="Quét 20 trận gần nhất của bạn để cập nhật danh sách người cũ">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                Đồng bộ 20 trận
+              </button>
+              <span class="badge badge-ghost badge-xs tabular-nums" id="rivals-count">0/0</span>
+            </div>
+          </div>
+
+          <div class="bento-card overflow-hidden">
             <div class="overflow-x-auto">
               <table class="dense-table">
                 <thead>
                   <tr>
-                    <th class="w-8"></th>
-                    <th>Friend</th>
-                    <th>Status</th>
-                    <th>Champion</th>
-                    <th>Queue</th>
-                    <th class="text-right">Time</th>
+                    <th>Người chơi</th>
+                    <th>Số trận</th>
+                    <th>Thành tích (Bạn)</th>
+                    <th>Tướng hay chơi</th>
+                    <th>Tag &amp; Ghi chú (click để sửa)</th>
+                    <th class="w-10 text-right"></th>
                   </tr>
                 </thead>
-                <tbody id="online-list"></tbody>
+                <tbody id="rival-grid"></tbody>
               </table>
             </div>
           </div>
+        </section>
 
-          <!-- Activity feed (4/12) -->
-          <div class="col-span-12 xl:col-span-4 bg-base-100 min-h-[60vh] flex flex-col">
-            <div class="section-header">
-              <div class="flex items-center gap-2">
-                <i data-lucide="activity" class="w-3.5 h-3.5 text-base-content/60"></i>
-                <span>Activity feed</span>
+        <!-- =========================================================
+             LIVE 5v5 SCOUT ("SOI TRẬN")
+             ========================================================= -->
+        <section class="page space-y-4" data-tab="scout">
+          <!-- Control & Tactical Summary Header -->
+          <div class="bento-card p-5 space-y-3.5">
+            <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+              <div class="space-y-1.5 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[11px] uppercase tracking-wider text-base-content/50 font-semibold flex items-center gap-1.5 font-display">
+                    <i data-lucide="radar" class="w-3.5 h-3.5 text-primary"></i>
+                    Live Match 5v5 Scout
+                  </span>
+                  <span id="scout-source-badge" class="badge badge-ghost badge-sm font-display uppercase tracking-wider">CHỜ VÀO TRẬN</span>
+                </div>
+                <div id="scout-headline" class="font-display text-[17px] font-bold tracking-wide text-base-content">
+                  Soi Trận 5v5 Tự Động (Loading &amp; In-Game)
+                </div>
+                <p id="scout-subline" class="text-[12px] text-base-content/60 max-w-2xl leading-relaxed">
+                  Tự động quét cả 10 người ngay khi vào màn hình tải trận — phát hiện Người cũ, Chuỗi thắng/Tilt và Nhóm Premade/Duo.
+                </p>
               </div>
-            </div>
-            <ul class="flex-1 overflow-y-auto" id="event-log"></ul>
-          </div>
 
-        </div>
-      </section>
-
-      <!-- =========================================================
-           NOTIFICATIONS
-           ========================================================= -->
-      <section class="page" data-tab="notifications">
-        <div class="section-header">
-          <div class="flex items-center gap-2">
-            <i data-lucide="bell" class="w-3.5 h-3.5 text-base-content/60"></i>
-            <span>Notifications</span>
-            <span class="text-base-content/40" id="noti-count">0</span>
-          </div>
-          <button class="btn btn-ghost btn-xs gap-1" id="noti-clear">
-            <i data-lucide="trash-2" class="w-3 h-3"></i>
-            Clear
-          </button>
-        </div>
-
-        <div class="px-3 py-2 border-b border-base-300 flex flex-wrap gap-3 text-[11px] bg-base-200">
-          <label class="cursor-pointer flex items-center gap-1">
-            <input type="checkbox" value="champ-select" checked class="noti-kind checkbox checkbox-xs checkbox-warning">
-            <span>Champ select</span>
-          </label>
-          <label class="cursor-pointer flex items-center gap-1">
-            <input type="checkbox" value="augment" checked class="noti-kind checkbox checkbox-xs checkbox-primary">
-            <span>Augments</span>
-          </label>
-          <label class="cursor-pointer flex items-center gap-1">
-            <input type="checkbox" value="in-game" checked class="noti-kind checkbox checkbox-xs">
-            <span>In-game</span>
-          </label>
-          <label class="cursor-pointer flex items-center gap-1">
-            <input type="checkbox" value="post-game" checked class="noti-kind checkbox checkbox-xs checkbox-info">
-            <span>Post-game</span>
-          </label>
-          <label class="cursor-pointer flex items-center gap-1">
-            <input type="checkbox" value="online" checked class="noti-kind checkbox checkbox-xs checkbox-success">
-            <span>Online</span>
-          </label>
-          <label class="cursor-pointer flex items-center gap-1">
-            <input type="checkbox" value="system" checked class="noti-kind checkbox checkbox-xs">
-            <span>System</span>
-          </label>
-        </div>
-
-        <ul id="noti-list" class="divide-y divide-base-300"></ul>
-      </section>
-
-      <!-- =========================================================
-           FRIENDS
-           ========================================================= -->
-      <section class="page" data-tab="friends">
-        <div class="section-header">
-          <div class="flex items-center gap-2">
-            <i data-lucide="users" class="w-3.5 h-3.5 text-base-content/60"></i>
-            <span>Friends</span>
-            <span class="text-base-content/40" id="friends-count">—</span>
-          </div>
-        </div>
-
-        <!-- Help banner: explain how to add to watchlist -->
-        <div class="px-3 py-2 border-b border-base-300 bg-warning/10 text-warning text-[11px] flex items-start gap-2">
-          <i data-lucide="info" class="w-3.5 h-3.5 flex-none mt-0.5"></i>
-          <span>
-            <b>Tick vào ô "Theo dõi"</b> ở cột đầu để thêm friend vào watchlist —
-            bạn sẽ nhận thông báo chi tiết khi họ online, vào trận và xong trận.
-          </span>
-        </div>
-
-        <div class="px-3 py-2 border-b border-base-300 bg-base-200 flex items-center gap-3 text-[11px]">
-          <label class="input input-xs input-bordered flex items-center gap-1 flex-1 max-w-xs h-7">
-            <i data-lucide="search" class="w-3 h-3 opacity-50"></i>
-            <input type="search" id="friend-search" placeholder="Tìm theo tên…" class="grow text-[11px]">
-          </label>
-          <label class="cursor-pointer flex items-center gap-1">
-            <input type="checkbox" id="filter-online" class="checkbox checkbox-xs checkbox-success">
-            <span>Chỉ online</span>
-          </label>
-          <label class="cursor-pointer flex items-center gap-1">
-            <input type="checkbox" id="filter-watched" class="checkbox checkbox-xs checkbox-warning">
-            <span>Chỉ đã theo dõi</span>
-          </label>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="dense-table friends-table">
-            <thead>
-              <tr>
-                <th class="w-20 text-center">Theo dõi</th>
-                <th>Friend</th>
-                <th>Status</th>
-                <th>Champion</th>
-                <th>Queue</th>
-                <th class="text-right">Time</th>
-              </tr>
-            </thead>
-            <tbody id="friend-grid"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- =========================================================
-           MATCHES
-           ========================================================= -->
-      <section class="page" data-tab="matches">
-        <div class="section-header">
-          <div class="flex items-center gap-2">
-            <i data-lucide="scroll-text" class="w-3.5 h-3.5 text-base-content/60"></i>
-            <span>Lịch sử trận đấu</span>
-            <span class="text-base-content/40 normal-case text-[10px]">· 10 trận gần nhất · click row để xem chi tiết</span>
-          </div>
-          <select id="match-friend-pick" class="select select-xs select-bordered h-7 text-[11px] min-w-[180px]"></select>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="dense-table">
-            <thead>
-              <tr>
-                <th class="w-12">Result</th>
-                <th>Champion</th>
-                <th class="text-right">KDA</th>
-                <th class="text-right">DMG</th>
-                <th class="text-right">When</th>
-              </tr>
-            </thead>
-            <tbody id="match-list"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- =========================================================
-           TIER LIST
-           ========================================================= -->
-      <section class="page" data-tab="tierlist">
-        <div class="section-header">
-          <div class="flex items-center gap-2">
-            <i data-lucide="trophy" class="w-3.5 h-3.5 text-base-content/60"></i>
-            <span>ARAM Hỗn Loạn — Tier list</span>
-            <span class="text-base-content/40">172 champion · data Blitz</span>
-          </div>
-          <label class="input input-xs input-bordered flex items-center gap-1 h-7 max-w-xs">
-            <i data-lucide="search" class="w-3 h-3 opacity-50"></i>
-            <input type="search" id="tier-search" placeholder="Filter champion…" class="grow text-[11px]">
-          </label>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="dense-table tier-table">
-            <thead>
-              <tr>
-                <th class="tier-col-tier text-center">Tier</th>
-                <th class="tier-col-name">Champion</th>
-                <th class="tier-col-num text-right">Win rate</th>
-                <th class="tier-col-num text-right">Pick rate</th>
-                <th class="tier-col-num text-right">Trận</th>
-              </tr>
-            </thead>
-            <tbody id="tier-table-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- =========================================================
-           SETTINGS
-           ========================================================= -->
-      <section class="page" data-tab="settings">
-        <div class="section-header">
-          <div class="flex items-center gap-2">
-            <i data-lucide="settings" class="w-3.5 h-3.5 text-base-content/60"></i>
-            <span>Cài đặt</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-px bg-base-300">
-
-          <!-- Toggles -->
-          <div class="bg-base-100 p-4 space-y-3">
-            <div class="text-[10px] uppercase tracking-wider text-base-content/40 font-semibold">Thông báo &amp; Tự động</div>
-
-            <div class="setting-row">
-              <input type="checkbox" id="cfg-native" class="toggle toggle-primary toggle-sm">
-              <div class="flex-1">
-                <div class="text-[12px]">Thông báo Windows</div>
-                <div class="text-[10px] text-base-content/50">Hiện toast popup trên Windows cho mỗi sự kiện.</div>
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <input type="checkbox" id="cfg-telegram" class="toggle toggle-primary toggle-sm">
-              <div class="flex-1">
-                <div class="text-[12px]">Gửi qua Telegram</div>
-                <div class="text-[10px] text-base-content/50">Forward thông báo rich-format đến Telegram bot của bạn.</div>
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <input type="checkbox" id="cfg-auto-accept" class="toggle toggle-primary toggle-sm">
-              <div class="flex-1">
-                <div class="text-[12px]">Tự động accept queue</div>
-                <div class="text-[10px] text-base-content/50">Cần LoL Client đang mở. Tự bấm Accept khi tìm trận xong.</div>
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <input type="checkbox" id="cfg-show-self" class="toggle toggle-primary toggle-sm">
-              <div class="flex-1">
-                <div class="text-[12px]">Thống kê trận của bạn</div>
-                <div class="text-[10px] text-base-content/50">Sau mỗi trận: KDA, sát thương, xếp hạng trong team.</div>
-              </div>
-            </div>
-
-            <div class="pt-3 mt-3 border-t border-base-300">
-              <div class="text-[10px] uppercase tracking-wider text-base-content/40 font-semibold mb-2">Overlay in-game</div>
-              <div class="text-[10px] text-base-content/50 mb-2">
-                Mỗi 5 phút trong trận, overlay góc phải màn hình hiện đứa ngu nhất team.
-              </div>
-              <div class="flex gap-2">
-                <button id="btn-test-overlay" class="btn btn-sm btn-outline btn-primary flex-1 gap-1">
-                  <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-                  Test overlay
+              <div class="flex flex-wrap items-center gap-2 flex-none">
+                <button type="button" id="scout-scan-live-btn" class="btn btn-primary btn-sm gap-1.5 font-display uppercase tracking-wider">
+                  <i data-lucide="radar" class="w-3.5 h-3.5"></i>
+                  Quét trận đang đánh
                 </button>
-                <button id="btn-hide-overlay" class="btn btn-sm btn-outline gap-1">
-                  <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
-                  Ẩn
+                <button type="button" id="scout-scan-recent-btn" class="btn btn-outline btn-sm gap-1.5">
+                  <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                  Soi trận vừa đánh
                 </button>
               </div>
             </div>
+
+            <div id="scout-feedback" hidden></div>
+            <div id="scout-callouts" class="grid grid-cols-1 md:grid-cols-2 gap-2" hidden></div>
           </div>
 
-          <!-- Telegram config -->
-          <div class="bg-base-100 p-4 space-y-3">
-            <div class="text-[10px] uppercase tracking-wider text-base-content/40 font-semibold flex items-center gap-2">
-              <i data-lucide="send" class="w-3 h-3"></i>
-              Cấu hình Telegram bot
-            </div>
+          <!-- 5v5 Split Board (Blue vs Red) -->
+          <div id="scout-board" class="grid grid-cols-1 xl:grid-cols-2 gap-4" hidden></div>
 
-            <div>
-              <label class="text-[10px] uppercase tracking-wider text-base-content/40">Bot token</label>
-              <input type="text" id="telegram-token" placeholder="123456789:ABCdefGHIjkl…"
-                class="input input-xs input-bordered w-full font-mono text-[11px] mt-1">
-              <div class="text-[10px] text-base-content/50 mt-1">
-                Lấy token bằng cách chat với
-                <a href="https://t.me/BotFather" target="_blank" class="link link-primary">@BotFather</a>
-                trên Telegram, gõ <code>/newbot</code>.
+          <!-- Empty / Standby Card -->
+          <div id="scout-empty" class="bento-card p-8 text-center space-y-3">
+            <div class="inline-flex items-center justify-center w-12 h-12 mx-auto bg-primary/12 text-primary" style="clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);">
+              <i data-lucide="radar" class="w-6 h-6"></i>
+            </div>
+            <div class="font-display font-bold text-sm uppercase tracking-wider text-base-content/85">
+              Chưa có trận đang chạy để soi
+            </div>
+            <p class="text-xs text-base-content/55 max-w-md mx-auto leading-relaxed">
+              Mở LoL và vào trận — app sẽ tự quét 10 người ngay từ màn hình Loading. Bạn cũng có thể bấm <b>Soi trận vừa đánh</b> ở trên để xem thử bảng phân tích 5v5 đầy đủ ngay lúc này.
+            </p>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             DECEIVE (Focused Stealth Command Console)
+             ========================================================= -->
+        <section class="page space-y-4" data-tab="deceive">
+          <!-- Top Unified Stealth Command Bar -->
+          <div class="bento-card deceive-hero-card">
+            <div class="bento-header deceive-hero-header">
+              <div class="bento-title">
+                <i data-lucide="eye-off" class="w-4 h-4 text-primary"></i>
+                <span>Full Deceive · Ẩn danh</span>
+                <span id="deceive-state-badge" class="deceive-status-pill is-idle">CHƯA BẬT</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 flex-none">
+                <button type="button" id="deceive-launch-lol" class="btn btn-primary btn-sm gap-1.5 font-display uppercase tracking-wider">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                  Mở LoL Ẩn danh
+                </button>
+                <button type="button" id="deceive-launch-riot" class="btn btn-ghost btn-sm gap-1.5 text-base-content/75 border border-base-content/12">
+                  <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+                  Riot Client
+                </button>
+                <button type="button" id="deceive-stop-btn" class="btn btn-ghost btn-sm gap-1.5 text-error border border-error/30" hidden>
+                  <i data-lucide="power" class="w-3.5 h-3.5"></i>
+                  Tắt Proxy
+                </button>
               </div>
             </div>
 
-            <div>
-              <label class="text-[10px] uppercase tracking-wider text-base-content/40">Chat ID</label>
-              <input type="text" id="telegram-chat-id" placeholder="123456789"
-                class="input input-xs input-bordered w-full font-mono text-[11px] mt-1">
-              <div class="text-[10px] text-base-content/50 mt-2 leading-relaxed">
-                <i data-lucide="info" class="w-3 h-3 inline"></i>
-                Mở Telegram, tìm
-                <a href="https://t.me/userinfobot" target="_blank" class="link link-primary">@userinfobot</a>,
-                bấm <b>Start</b> → copy ID dán vào ô trên. Sau khi lưu, gửi <code>/start</code> cho bot của bạn để mở kênh chat.
+            <div class="deceive-hero-body">
+              <div class="deceive-hero-copy">
+                <div id="deceive-state-headline" class="deceive-headline">
+                  Chưa kích hoạt chế độ Ẩn danh
+                </div>
+                <p id="deceive-state-sub" class="deceive-subline">
+                  Khởi chạy LoL qua proxy cục bộ để bạn bè luôn thấy bạn Offline, kể cả khi đang trong trận.
+                </p>
+              </div>
+
+              <!-- Subtle inline notice when Riot/LoL is already open outside proxy -->
+              <div id="deceive-restart-banner" class="deceive-notice" hidden>
+                <div class="deceive-notice-text">
+                  <span class="radar-dot dot-gold"></span>
+                  <span>LoL / Riot Client đang mở sẵn chưa gắn proxy — cần mở lại để ẩn hoàn toàn.</span>
+                </div>
+                <button type="button" id="deceive-restart-launch" class="deceive-notice-btn">
+                  <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                  <span>Đóng &amp; Mở lại Ẩn danh</span>
+                </button>
+              </div>
+
+              <div id="deceive-feedback" hidden></div>
+            </div>
+          </div>
+
+          <!-- Unified 7/5 Workspace: Presence Modes (7fr) + Quick Status & Tech Drawer (5fr) -->
+          <div class="deceive-workspace">
+            <!-- Left (7fr): Presence Mode Rows -->
+            <div class="bento-card deceive-modes-card flex flex-col">
+              <div class="bento-header">
+                <div class="bento-title">
+                  <i data-lucide="radio" class="w-4 h-4 text-primary"></i>
+                  <span>Trạng thái hiển thị</span>
+                </div>
+                <span class="text-[11px] text-base-content/45">Đổi trực tiếp trong trận</span>
+              </div>
+
+              <div class="deceive-mode-list">
+                <button type="button" class="deceive-mode-row" data-deceive-mode="offline">
+                  <span class="deceive-mode-icon tone-offline"><i data-lucide="eye-off" class="w-4 h-4"></i></span>
+                  <div class="deceive-mode-copy">
+                    <div class="deceive-mode-name">Ẩn hoàn toàn <span class="deceive-mode-en">Offline</span></div>
+                    <div class="deceive-mode-desc">Bạn bè thấy Offline 100% kể cả đang đánh. Vẫn mời party &amp; chat chọn tướng bình thường.</div>
+                  </div>
+                  <span class="deceive-mode-check">Đang chọn</span>
+                </button>
+
+                <button type="button" class="deceive-mode-row" data-deceive-mode="mobile">
+                  <span class="deceive-mode-icon tone-mobile"><i data-lucide="smartphone" class="w-4 h-4"></i></span>
+                  <div class="deceive-mode-copy">
+                    <div class="deceive-mode-name">Điện thoại <span class="deceive-mode-en">Riot Mobile</span></div>
+                    <div class="deceive-mode-desc">Hiện biểu tượng dùng app Riot Mobile, giấu hoàn toàn tướng và trận đang chơi.</div>
+                  </div>
+                  <span class="deceive-mode-check">Đang chọn</span>
+                </button>
+
+                <button type="button" class="deceive-mode-row" data-deceive-mode="chat">
+                  <span class="deceive-mode-icon tone-chat"><i data-lucide="eye" class="w-4 h-4"></i></span>
+                  <div class="deceive-mode-copy">
+                    <div class="deceive-mode-name">Hiện Online <span class="deceive-mode-en">Tạm tắt ẩn</span></div>
+                    <div class="deceive-mode-desc">Hiện lại trạng thái thật ngay lập tức mà không cần thoát game hay tắt proxy.</div>
+                  </div>
+                  <span class="deceive-mode-check">Đang chọn</span>
+                </button>
               </div>
             </div>
 
-            <div id="telegram-status"></div>
+            <!-- Right (5fr): Quick LCU Status + Collapsible Technical Info -->
+            <div class="bento-card deceive-side-card flex flex-col">
+              <div class="bento-header">
+                <div class="bento-title">
+                  <i data-lucide="message-square-quote" class="w-4 h-4 text-primary"></i>
+                  <span>Status nhanh</span>
+                </div>
+                <button type="button" id="deceive-refresh-btn" class="btn btn-ghost btn-xs px-1.5 text-base-content/55" title="Làm mới trạng thái Proxy & LoL">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
 
-            <button id="save-telegram-btn" class="btn btn-primary btn-sm gap-1 w-full">
-              <i data-lucide="save" class="w-3.5 h-3.5"></i>
-              Lưu cấu hình Telegram
+              <div class="deceive-status-body">
+                <div class="deceive-status-input-row">
+                  <input type="text" id="deceive-lcu-status" placeholder="Dòng status dưới tên bạn trong LoL…"
+                    class="input input-sm flex-1 text-xs">
+                  <button type="button" id="deceive-lcu-apply" class="btn btn-primary btn-sm px-3 gap-1 font-display uppercase tracking-wider text-[11px]">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    Lưu
+                  </button>
+                </div>
+
+                <div id="deceive-status-presets" class="deceive-presets"></div>
+
+                <div id="deceive-lcu-feedback" class="text-[11px] text-base-content/45">
+                  Áp dụng trực tiếp qua LoL Client (hiển thị khi bật Online).
+                </div>
+              </div>
+
+              <details class="deceive-tech-details">
+                <summary class="deceive-tech-summary">
+                  <span class="flex items-center gap-2">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5 opacity-55"></i>
+                    <span>Thông số Proxy</span>
+                  </span>
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span id="deceive-tech-summary" class="deceive-tech-chip">—</span>
+                    <svg class="deceive-tech-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+                      <path d="M4 6L8 10L12 6"/>
+                    </svg>
+                  </span>
+                </summary>
+                <div class="deceive-tech-rows">
+                  <div class="deceive-tech-row">
+                    <span>Tiến trình</span>
+                    <span id="deceive-tel-procs">—</span>
+                  </div>
+                  <div class="deceive-tech-row">
+                    <span>Cổng local</span>
+                    <span id="deceive-tel-ports">—</span>
+                  </div>
+                  <div class="deceive-tech-row">
+                    <span>XMPP Riot</span>
+                    <span id="deceive-tel-upstream">—</span>
+                  </div>
+                  <div class="deceive-tech-row">
+                    <span>Riot Client</span>
+                    <span id="deceive-tel-riot-path">—</span>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SETTINGS (Clean 3-Category Workspace)
+             ========================================================= -->
+        <section class="page space-y-4" data-tab="settings">
+          <!-- Category Sub-Navigation Bar -->
+          <div class="settings-subnav" id="settings-subnav">
+            <button type="button" class="settings-subtab active" data-settings-pane="appearance">
+              <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+              <span>Giao diện &amp; Theme</span>
+            </button>
+            <button type="button" class="settings-subtab" data-settings-pane="features">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              <span>Tính năng &amp; Tự động</span>
+            </button>
+            <button type="button" class="settings-subtab" data-settings-pane="connections">
+              <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
+              <span>Tài khoản &amp; Telegram</span>
             </button>
           </div>
 
-        </div>
-      </section>
+          <!-- PANE 1: APPEARANCE (Layout Switch + Split Region / Champion Studio) -->
+          <div class="settings-pane active space-y-4" data-settings-pane="appearance">
+            <!-- Compact Single-Row Layout Version Selector -->
+            <div class="bento-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i data-lucide="layers" class="w-4 h-4 text-primary flex-none"></i>
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-xs uppercase tracking-wider">Bố cục giao diện</div>
+                  <div class="text-[11px] text-base-content/50 truncate">V1: Thanh dọc cổ điển · V2: Splash Art động &amp; Dock nổi bên trái</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-none" id="settings-version-picker">
+                <button type="button" class="ver-preview-card ver-compact-btn active" data-ui-ver="v1">
+                  <span class="font-display font-bold text-[11px] uppercase tracking-wider">V1 · Tactical HUD</span>
+                  <span class="ver-active-pill font-display text-[9px] uppercase">Đang dùng</span>
+                </button>
+                <button type="button" class="ver-preview-card ver-compact-btn" data-ui-ver="v2">
+                  <span class="font-display font-bold text-[11px] uppercase tracking-wider">V2 · Cinematic</span>
+                  <span class="ver-active-pill font-display text-[9px] uppercase">Đang dùng</span>
+                </button>
+              </div>
+            </div>
 
-    </main>
+            <!-- Compact Single-Row Hero Card Style Selector -->
+            <div class="bento-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i data-lucide="flame" class="w-4 h-4 text-warning flex-none"></i>
+                <div class="min-w-0">
+                  <div class="font-display font-bold text-xs uppercase tracking-wider">Phong cách thẻ Phong độ</div>
+                  <div class="text-[11px] text-base-content/50 truncate">Đổi linh hoạt kiểu hiển thị thẻ cá nhân trên Tổng quan (cũng đổi nhanh được trực tiếp trên thẻ)</div>
+                </div>
+              </div>
+              <div class="hero-style-pills" id="settings-hero-style-picker">
+                <button type="button" class="hero-style-pill active" data-hero-style-pick="spotlight">Spotlight</button>
+                <button type="button" class="hero-style-pill" data-hero-style-pick="broadcast">Esports HUD</button>
+                <button type="button" class="hero-style-pill" data-hero-style-pick="dossier">Thẻ Hồ Sơ</button>
+                <button type="button" class="hero-style-pill" data-hero-style-pick="minimal">Tối giản</button>
+              </div>
+            </div>
+
+            <!-- 2-Column Studio: Left = 12 Runeterra Regions, Right = Region Champion Splash Picker -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <!-- Left (5/12): Compact 2x6 Region List -->
+              <div class="lg:col-span-5 bento-card p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-[11px] uppercase tracking-wider text-base-content/60 font-semibold flex items-center gap-2 font-display">
+                    <i data-lucide="compass" class="w-3.5 h-3.5 text-primary"></i>
+                    <span>12 Vùng đất Runeterra</span>
+                  </div>
+                  <span class="text-[10.5px] text-base-content/45">Tự lưu</span>
+                </div>
+                <div id="theme-gallery" class="grid grid-cols-2 gap-2"></div>
+              </div>
+
+              <!-- Right (7/12): Champion Splash Art Picker for Active Region -->
+              <div class="lg:col-span-7 bento-card p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-[11px] uppercase tracking-wider text-base-content/60 font-semibold flex items-center gap-2 font-display">
+                    <i data-lucide="image" class="w-3.5 h-3.5 text-primary"></i>
+                    <span>Ảnh tướng vùng <strong id="region-champ-region-name" class="text-primary">Demacia</strong></span>
+                    <span id="region-champ-active-name" class="badge badge-primary badge-soft badge-xs font-display uppercase">Lux</span>
+                  </div>
+                  <button type="button" id="btn-random-region-champ" class="btn btn-ghost btn-xs gap-1">
+                    <i data-lucide="shuffle" class="w-3 h-3"></i>
+                    Ngẫu nhiên
+                  </button>
+                </div>
+                <div id="region-champ-gallery" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+                <p class="text-[11px] text-base-content/45">
+                  Mỗi vùng nhớ riêng 1 tướng đại diện. Khi vào Chọn tướng hoặc Trong trận, app tự chuyển ảnh &amp; màu theo tướng bạn đang chơi.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 2: FEATURES & AUTOMATION -->
+          <div class="settings-pane space-y-4" data-settings-pane="features">
+            <div class="bento-card p-5 space-y-4 max-w-3xl">
+              <div class="text-[11px] uppercase tracking-wider text-base-content/55 font-semibold flex items-center gap-2 font-display">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-warning"></i>
+                Thông báo &amp; Tự động hóa
+              </div>
+
+              <div class="space-y-2.5">
+                <label class="setting-row cursor-pointer">
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[13px] font-medium">Thông báo Windows</div>
+                    <div class="text-[11px] text-base-content/50">Hiện toast popup trên màn hình Windows cho mỗi sự kiện.</div>
+                  </div>
+                  <input type="checkbox" id="cfg-native" class="toggle toggle-primary toggle-sm">
+                </label>
+
+                <label class="setting-row cursor-pointer">
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[13px] font-medium">Gửi qua Telegram</div>
+                    <div class="text-[11px] text-base-content/50">Chuyển tiếp thông báo rich-format đến Telegram bot của bạn.</div>
+                  </div>
+                  <input type="checkbox" id="cfg-telegram" class="toggle toggle-primary toggle-sm">
+                </label>
+
+                <label class="setting-row cursor-pointer">
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[13px] font-medium">Tự động chấp nhận trận</div>
+                    <div class="text-[11px] text-base-content/50">Cần LoL Client đang mở. Tự bấm Accept khi tìm thấy trận.</div>
+                  </div>
+                  <input type="checkbox" id="cfg-auto-accept" class="toggle toggle-primary toggle-sm">
+                </label>
+
+                <label class="setting-row cursor-pointer">
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[13px] font-medium">Thống kê trận của bạn</div>
+                    <div class="text-[11px] text-base-content/50">Sau mỗi trận: KDA, sát thương, xếp hạng trong team.</div>
+                  </div>
+                  <input type="checkbox" id="cfg-show-self" class="toggle toggle-primary toggle-sm">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 3: RIOT ACCOUNT & TELEGRAM -->
+          <div class="settings-pane space-y-4" data-settings-pane="connections">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              <!-- Riot Account Card -->
+              <div class="bento-card p-5 space-y-4">
+                <div class="text-[11px] uppercase tracking-wider text-base-content/55 font-semibold flex items-center gap-2 font-display">
+                  <i data-lucide="key-round" class="w-3.5 h-3.5 text-primary"></i>
+                  Tài khoản Riot (LCU &amp; Cloud XMPP)
+                </div>
+
+                <div class="space-y-2">
+                  <div class="flex flex-wrap items-center gap-2.5 text-[13px]">
+                    <span id="riot-auth-badge" class="badge badge-warning badge-sm">Đang kết nối…</span>
+                    <span id="riot-auth-account" class="font-semibold"></span>
+                  </div>
+                  <div id="riot-auth-meta" class="text-xs text-base-content/55"></div>
+                  <p class="text-[11.5px] text-base-content/50 leading-relaxed">
+                    Khi mở LoL, app tự chạy <b>Chế độ LCU nội bộ</b> (không mở XMPP phụ, an toàn Vanguard). Khi tắt game, app dùng phiên đã lưu để theo dõi bạn bè 24/7.
+                  </p>
+                  <div id="riot-auth-feedback" class="text-xs"></div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <button id="btn-riot-login" class="btn btn-primary btn-sm gap-1.5">
+                    <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                    Đăng nhập Riot
+                  </button>
+                  <button id="btn-riot-logout" class="btn btn-outline btn-sm gap-1.5">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    Đăng xuất
+                  </button>
+                </div>
+              </div>
+
+              <!-- Telegram Config Card -->
+              <div class="bento-card p-5 space-y-4">
+                <div class="text-[11px] uppercase tracking-wider text-base-content/55 font-semibold flex items-center gap-2 font-display">
+                  <i data-lucide="send" class="w-3.5 h-3.5 text-info"></i>
+                  Cấu hình Telegram Bot
+                </div>
+
+                <div class="space-y-3">
+                  <div>
+                    <label class="text-[11px] font-medium text-base-content/60 block mb-1">Bot Token</label>
+                    <label class="input input-sm w-full flex items-center gap-2">
+                      <input type="password" id="telegram-token" placeholder="123456789:ABCdefGHIjkl…"
+                        autocomplete="off" spellcheck="false" class="grow font-mono text-xs bg-transparent">
+                      <button type="button" id="toggle-telegram-token" class="btn btn-ghost btn-xs btn-square opacity-60 hover:opacity-100" title="Hiện / Ẩn Bot Token" aria-label="Hiện / Ẩn Bot Token">
+                        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </label>
+                    <p class="text-[11px] text-base-content/45 mt-1">
+                      Lấy token từ <a href="https://t.me/BotFather" target="_blank" class="link link-primary">@BotFather</a> bằng lệnh <code>/newbot</code>.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label class="text-[11px] font-medium text-base-content/60 block mb-1">Chat ID</label>
+                    <label class="input input-sm w-full flex items-center gap-2">
+                      <input type="password" id="telegram-chat-id" placeholder="123456789"
+                        autocomplete="off" spellcheck="false" class="grow font-mono text-xs bg-transparent">
+                      <button type="button" id="toggle-telegram-chat-id" class="btn btn-ghost btn-xs btn-square opacity-60 hover:opacity-100" title="Hiện / Ẩn Chat ID" aria-label="Hiện / Ẩn Chat ID">
+                        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </label>
+                    <p class="text-[11px] text-base-content/45 mt-1 leading-relaxed">
+                      Mở <a href="https://t.me/userinfobot" target="_blank" class="link link-primary">@userinfobot</a> → bấm <b>Start</b> để lấy ID, sau đó gửi <code>/start</code> cho bot.
+                    </p>
+                  </div>
+                </div>
+
+                <div id="telegram-status"></div>
+
+                <button id="save-telegram-btn" class="btn btn-primary btn-sm gap-1.5 w-full">
+                  <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                  Lưu cấu hình Telegram
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Compact Console Footer -->
+      <footer class="app-footer flex-none px-4 py-1.5 text-[11px] text-base-content/45 truncate flex items-center gap-2 font-mono">
+        <i data-lucide="terminal" class="w-3 h-3 flex-none text-primary/70"></i>
+        <span id="tool-log-last" class="truncate">Ready…</span>
+      </footer>
+    </div>
   </div>
-
-  <!-- Footer log strip -->
-  <footer class="flex-none bg-base-200 border-t border-base-300 px-3 py-1 text-[10px] text-base-content/50 truncate flex items-center gap-2">
-    <i data-lucide="terminal" class="w-3 h-3 flex-none"></i>
-    <span id="tool-log-last">…</span>
-  </footer>
 
   <script>
     if (window.lucide) lucide.createIcons();

@@ -1,8 +1,10 @@
 {
   "telegramEnabled": true,
   "nativeNotificationsEnabled": false,
-  "autoAccept": false,
-  "showSelfStats": true,
+  "autoAccept": true,
+  "showSelfStats": false,
   "telegramBotToken": "8909822649:AAEaYSDC0N48byB1wBSeUL5yfbYry63Fiq8",
-  "telegramChatId": "1654151711"
+  "telegramChatId": "1654151711",
+  "theme": "zaun",
+  "deceiveMode": "mobile"
 }

@@ -14,7 +14,6 @@ import { Debouncer } from "./xmpp/debouncer.js";
 import { AutoAcceptManager } from "./xmpp/auto-accept.js";
 import { AugmentDb, fetchChampionAugmentStats } from "./xmpp/augments.js";
 import { LiveGameWatcher } from "./xmpp/live-game-watcher.js";
-import { ChampionTierList } from "./xmpp/champion-tier.js";
 import { ChampSelectWatcher, extractAramChampSelect } from "./xmpp/champ-select-watcher.js";
 import { Telegram, escapeHtml } from "./telegram.js";
 
@@ -167,8 +166,6 @@ async function main() {
   await itemMap.load();
   const augmentDb = new AugmentDb(logger);
   await augmentDb.load();
-  const tierList = new ChampionTierList(logger);
-  await tierList.load();
 
   // Live-game watcher — when YOU enter an ARAM Mayhem game, fetch top
   // augment recommendations for your champion and send to Telegram.
@@ -222,58 +219,54 @@ async function main() {
   const champSelectWatcher = new ChampSelectWatcher({
     logger,
     onChampSelect: async ({ session, queueId, isSwap }) => {
-      // 2400/2300 = ARAM Mayhem queue thường; 3270 = custom mode test;
-      // include both so testing in custom doesn't disturb teammates.
+      // 450 = ARAM thường; 2400/2300 = ARAM Mayhem; 3270 = custom mode test.
       const ARAM_MAYHEM_QUEUES = [2400, 2300, 3270];
-      if (!ARAM_MAYHEM_QUEUES.includes(queueId)) {
-        logger.log(`[champ-select] queueId=${queueId} — not ARAM Mayhem, skip`);
+      const ARAM_CLASSIC_QUEUES = [450];
+      const info = extractAramChampSelect(session);
+      const isMayhem = ARAM_MAYHEM_QUEUES.includes(queueId);
+      const isClassicAram = ARAM_CLASSIC_QUEUES.includes(queueId);
+      if (!isMayhem && !isClassicAram && !info.isAram) {
+        logger.log(`[champ-select] queueId=${queueId} — not ARAM, skip`);
         return;
       }
-      const info = extractAramChampSelect(session);
       if (!info.isAram) {
         logger.log(`[champ-select] no bench (not ARAM-like), skip`);
         return;
       }
 
+      const modeLabel = isMayhem ? "ARAM Hỗn Loạn" : "ARAM";
       const headerEmoji = isSwap ? "🔄" : "⚔️";
       const headerText = isSwap ? "Bạn vừa SWAP" : "Champ Select";
-      const lines = [`<b>${headerEmoji} ${headerText} — ARAM Hỗn Loạn</b>`];
+      const sideSuffix = info.sideShort ? ` · ${info.sideShort}` : "";
+      const lines = [`<b>${headerEmoji} ${headerText} — ${modeLabel}${escapeHtml(sideSuffix)}</b>`];
+      if (info.sideLabel) {
+        lines.push(`Phe: <b>${escapeHtml(info.sideLabel)}</b>`);
+      }
 
-      // Your assigned champion + tier
+      // Your assigned champion
       if (info.myChampionId) {
-        const mine = tierList.rank([info.myChampionId], championMap)[0];
+        const myName = championMap.name(info.myChampionId);
         lines.push("");
         const verb = isSwap ? "Tướng mới" : "Bạn random được";
-        lines.push(`${verb}: ${mine.tierEmoji} <b>${escapeHtml(mine.name)}</b> (tier ${mine.tierLabel}, WR ${(mine.winRate * 100).toFixed(1)}%)`);
+        lines.push(`${verb}: <b>${escapeHtml(myName)}</b>`);
       }
 
       // Bench (swap pool)
       if (info.benchIds.length > 0) {
-        const ranked = tierList.rank(info.benchIds, championMap);
+        const benchNames = info.benchIds.slice(0, 10).map((id) => escapeHtml(championMap.name(id)));
         lines.push("");
-        lines.push(`<b>📦 Bench (${info.benchIds.length}) — sort theo tier</b>`);
-        for (const c of ranked.slice(0, 10)) {
-          lines.push(`${c.tierEmoji} ${c.tierLabel}  ${escapeHtml(c.name)} (WR ${(c.winRate * 100).toFixed(1)}%)`);
-        }
-        // Top recommendation
-        const best = ranked[0];
-        const mineStats = tierList.get(info.myChampionId);
-        if (best && mineStats && best.tier < mineStats.tier) {
-          lines.push("");
-          lines.push(`💡 <b>Khuyến nghị:</b> Swap sang ${escapeHtml(best.name)} (tier ${best.tierLabel}, hơn ${mineStats.tier - best.tier} bậc).`);
-        }
+        lines.push(`<b>📦 Bench (${info.benchIds.length})</b>`);
+        lines.push(benchNames.join(" · "));
       }
 
       // Teammate picks
       const teammates = info.teamPicks
         .filter((p) => !p.isMe && p.championId > 0)
-        .map((p) => tierList.rank([p.championId], championMap)[0]);
+        .map((p) => escapeHtml(championMap.name(p.championId)));
       if (teammates.length > 0) {
         lines.push("");
         lines.push(`<b>👥 Đồng đội đã pick</b>`);
-        for (const t of teammates) {
-          lines.push(`${t.tierEmoji} ${t.tierLabel}  ${escapeHtml(t.name)}`);
-        }
+        lines.push(teammates.join(" · "));
       }
 
       await tg.send(lines.join("\n"));

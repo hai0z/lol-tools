@@ -6,7 +6,14 @@ const LIVE_API = { host: "127.0.0.1", port: 2999 };
 function get(path) {
   return new Promise((resolve) => {
     const req = https.request(
-      { ...LIVE_API, path, rejectUnauthorized: false, timeout: 2000 },
+      {
+        ...LIVE_API,
+        path,
+        agent: false,
+        rejectUnauthorized: false,
+        timeout: 2000,
+        headers: { Connection: "close" },
+      },
       (res) => {
         const chunks = [];
         res.on("data", (c) => chunks.push(c));
@@ -28,14 +35,15 @@ function get(path) {
 // enter a fresh game. Calls `onGameStart({ championName, championId, gameMode, queueId })`
 // exactly once per game (deduped by gameMode+startTime).
 export class LiveGameWatcher {
-  constructor({ logger = console, onGameStart, onGameEnd, pollIntervalMs = 5000 }) {
+  constructor({ logger = console, onActiveGame, onGameStart, onGameEnd, pollIntervalMs = 5000 }) {
     this.logger = logger;
+    this.onActiveGame = onActiveGame;
     this.onGameStart = onGameStart;
     this.onGameEnd = onGameEnd;
     this.pollIntervalMs = pollIntervalMs;
     this.running = false;
     this.lastDetectedSig = null;
-    this.lastSeenGame = null; // { championName, gameMode } — remembered so onGameEnd has context
+    this.lastSeenGame = null; // { championName, rawChampionName, gameMode } — remembered so onGameEnd has context
   }
 
   start() {
@@ -55,53 +63,73 @@ export class LiveGameWatcher {
         const stats = await get("/liveclientdata/gamestats");
         if (stats.status === 200) {
           const gd = JSON.parse(stats.body);
-          // Only fire when very early in the game (< 60s) to behave like
-          // "vào game" notification, not mid-game.
-          if (gd.gameTime !== undefined && gd.gameTime < 60) {
-            const all = await get("/liveclientdata/allgamedata");
-            if (all.status === 200) {
-              const data = JSON.parse(all.body);
-              const ap = data.activePlayer;
-              const me = data.allPlayers?.find(
-                (p) => p.riotIdGameName === ap.riotIdGameName,
-              );
-              if (me) {
-                // Dedupe: gameTime~0 + champion + mode + active player name
-                const sig = `${data.gameData.gameMode}|${ap.riotIdGameName}|${me.championName}|${Math.floor(gd.gameTime / 30)}`;
+          const all = await get("/liveclientdata/allgamedata");
+          if (all.status === 200) {
+            const data = JSON.parse(all.body);
+            const ap = data.activePlayer || {};
+            const apName = (ap.riotIdGameName || (ap.riotId ? ap.riotId.split("#")[0] : "") || ap.summonerName || "").toLowerCase();
+            const me = data.allPlayers?.find((p) => {
+              const pn = (p.riotIdGameName || (p.riotId ? p.riotId.split("#")[0] : "") || p.summonerName || "").toLowerCase();
+              return apName && pn === apName;
+            });
+            if (me) {
+              const prevSeen = this.lastSeenGame;
+              const rawChamp = me.rawChampionName || null;
+              const gameMode = data.gameData?.gameMode || "CLASSIC";
+              // Always remember active game so onGameEnd ALWAYS fires (even if app opened mid-game)
+              this.lastSeenGame = {
+                championName: me.championName,
+                rawChampionName: rawChamp,
+                gameMode,
+              };
+
+              // Fire onActiveGame immediately whenever entering a live game or attaching mid-game
+              if (
+                this.onActiveGame &&
+                (!prevSeen ||
+                  prevSeen.championName !== me.championName ||
+                  prevSeen.rawChampionName !== rawChamp ||
+                  prevSeen.gameMode !== gameMode)
+              ) {
+                try {
+                  await this.onActiveGame({
+                    championName: me.championName,
+                    rawChampionName: rawChamp,
+                    gameMode,
+                    mapId: data.gameData?.mapNumber,
+                    gameTime: gd.gameTime || 0,
+                    myTeam: me.team,
+                  });
+                } catch (err) {
+                  this.logger.error(`[live-game] onActiveGame fail: ${err.message}`);
+                }
+              }
+
+              // Fire onGameStart once per game (works during early game < 180s)
+              if (gd.gameTime !== undefined && gd.gameTime < 180) {
+                const sig = `${gameMode}|${apName}|${me.championName}`;
                 if (sig !== this.lastDetectedSig) {
                   this.lastDetectedSig = sig;
-                  this.lastSeenGame = {
-                    championName: me.championName,
-                    gameMode: data.gameData.gameMode,
-                  };
                   this.logger.log(
-                    `[live-game] detected: ${me.championName} | ${data.gameData.gameMode} | t=${Math.floor(gd.gameTime)}s`,
+                    `[live-game] detected: ${me.championName} | ${gameMode} | t=${Math.floor(gd.gameTime)}s`,
                   );
                   try {
                     await this.onGameStart({
                       championName: me.championName,
-                      gameMode: data.gameData.gameMode,
-                      mapId: data.gameData.mapNumber,
+                      rawChampionName: rawChamp,
+                      gameMode,
+                      mapId: data.gameData?.mapNumber,
                       gameTime: gd.gameTime,
                       allPlayers: data.allPlayers || [],
                       myTeam: me.team, // "ORDER" or "CHAOS"
-                      myRiotId: ap.riotIdGameName,
+                      myRiotId: ap.riotId || ap.riotIdGameName || me.riotId || me.riotIdGameName,
                     });
                   } catch (err) {
                     this.logger.error(`[live-game] onGameStart fail: ${err.message}`);
                   }
-                } else {
-                  // sig matches but we're still mid-game — remember context for end detection
-                  this.lastSeenGame = {
-                    championName: me.championName,
-                    gameMode: data.gameData.gameMode,
-                  };
                 }
               }
             }
-          } else if (gd.gameTime !== undefined && gd.gameTime > 300) {
-            // Late in game — reset dedupe so the next fresh game triggers again
-            this.lastDetectedSig = null;
           }
         } else {
           // No live game — reset dedupe so next game triggers.

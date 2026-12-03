@@ -8,6 +8,7 @@ champion-tier.json
 rival-db.json
 *.log
 dist/
+deceive-cert.json
 build/icon.png
 build/icon.ico
 assets/icon.png

@@ -135,6 +135,71 @@ function extractStanzas(buf) {
   return { stanzas, remainder: buf.slice(i) };
 }
 
+// Decode Riot XMPP <p> payload. Supports:
+//   - plain JSON
+//   - XML-entity-encoded JSON (&quot;, &#34;, &amp;, etc.)
+//   - Base64 / Base64URL-encoded JSON (used by newer Riot XMPP presences)
+export function decodePresencePayload(rawP) {
+  if (!rawP || typeof rawP !== "string") return null;
+  const trimmed = rawP.trim();
+  if (!trimmed) return null;
+
+  const tryJson = (str) => {
+    try {
+      let parsed = JSON.parse(str);
+      // Riot sometimes double-encodes JSON as a JSON string: "\"{\\\"championId\\\":...}\""
+      if (typeof parsed === "string") {
+        parsed = JSON.parse(parsed);
+      }
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+
+  // 1. Direct JSON (object or JSON-encoded string)
+  if (trimmed.startsWith("{") || trimmed.startsWith('"')) {
+    const direct = tryJson(trimmed);
+    if (direct) return direct;
+  }
+
+  // 2. XML-entity-decoded JSON (handle numeric entities + named entities)
+  const unescapeXml = (s) =>
+    s
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(parseInt(d, 10)))
+      .replaceAll("&quot;", '"')
+      .replaceAll("&apos;", "'")
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&amp;", "&");
+
+  const once = unescapeXml(trimmed);
+  if (once.startsWith("{") || once.startsWith('"')) {
+    const parsed = tryJson(once);
+    if (parsed) return parsed;
+    const twice = unescapeXml(once);
+    const parsed2 = tryJson(twice);
+    if (parsed2) return parsed2;
+  }
+
+  // 3. Base64 / Base64URL encoded JSON (either "{...}" or double-stringified "\"{...}\"")
+  const compact = once.replace(/\s+/g, "");
+  if (/^[A-Za-z0-9+/_=-]{8,}$/.test(compact)) {
+    let b64 = compact.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    try {
+      const decodedStr = Buffer.from(b64, "base64").toString("utf8").trim();
+      if (decodedStr.startsWith("{") || decodedStr.startsWith('"')) {
+        const parsed = tryJson(decodedStr);
+        if (parsed) return parsed;
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
 // Crude attribute extractor: returns attr value or undefined.
 function attr(xml, name) {
   const re = new RegExp(`\\b${name}=(?:"([^"]*)"|'([^']*)')`);
@@ -177,15 +242,80 @@ export class RiotXmppClient extends EventEmitter {
     this.buffer = "";
     this.iqCounter = 1;
     this.iqHandlers = new Map();
+    this.lastDataAt = 0;
+    this._keepaliveTimer = null;
+    this._pongTimer = null;
   }
 
   #writeRaw(xml) {
+    if (!this.socket || this.socket.destroyed) {
+      throw new Error("XMPP socket is closed");
+    }
     this.logger.log(`[xmpp >>] ${xml.slice(0, 200)}`);
     this.socket.write(xml);
   }
 
+  #startKeepalive() {
+    this.#stopKeepalive();
+    // Active XMPP ping every 45s: detects silent NAT / Wi-Fi / Windows sleep zombie sockets
+    // within 20s and destroys them so Controller auto-reconnects cleanly.
+    this._keepaliveTimer = setInterval(() => {
+      if (!this.socket || this.socket.destroyed) {
+        this.#stopKeepalive();
+        return;
+      }
+      const pingSentAt = Date.now();
+      const id = `ka_${this.iqCounter++}`;
+      try {
+        this.#writeRaw(`<iq type="get" id="${id}"><ping xmlns="urn:xmpp:ping"/></iq>`);
+      } catch {
+        this.close();
+        return;
+      }
+      if (this._pongTimer) clearTimeout(this._pongTimer);
+      this._pongTimer = setTimeout(() => {
+        if (this.lastDataAt < pingSentAt) {
+          this.logger.warn("[xmpp] keepalive ping timeout — destroying zombie socket");
+          try { this.socket?.destroy(new Error("XMPP keepalive timeout")); } catch {}
+        }
+      }, 20_000);
+    }, 45_000);
+  }
+
+  #stopKeepalive() {
+    if (this._keepaliveTimer) {
+      clearInterval(this._keepaliveTimer);
+      this._keepaliveTimer = null;
+    }
+    if (this._pongTimer) {
+      clearTimeout(this._pongTimer);
+      this._pongTimer = null;
+    }
+  }
+
   connect() {
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const doneOk = (v) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(connectTimer);
+        this.#startKeepalive();
+        resolve(v);
+      };
+      const doneErr = (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(connectTimer);
+        this.#stopKeepalive();
+        try { socket.destroy(); } catch {}
+        reject(err);
+      };
+
+      const connectTimer = setTimeout(() => {
+        doneErr(new Error("XMPP connect/handshake timeout (25s)"));
+      }, 25_000);
+
       this.logger.log(`[xmpp] connecting to ${this.host}:${XMPP_PORT}`);
       const socket = tls.connect(
         {
@@ -195,18 +325,27 @@ export class RiotXmppClient extends EventEmitter {
         },
         () => {
           this.logger.log(`[xmpp] TLS connected`);
-          this.#startHandshake().then(resolve, reject);
+          try { socket.setKeepAlive(true, 30_000); } catch {}
+          this.lastDataAt = Date.now();
+          this.#startHandshake().then(doneOk, doneErr);
         },
       );
 
       socket.setEncoding("utf8");
-      socket.on("data", (chunk) => this.#onData(chunk));
+      socket.on("data", (chunk) => {
+        this.lastDataAt = Date.now();
+        this.#onData(chunk);
+      });
       socket.on("error", (err) => {
         this.logger.error(`[xmpp] socket error: ${err.message}`);
+        this.#stopKeepalive();
+        doneErr(err);
         this.emit("error", err);
       });
       socket.on("close", () => {
         this.logger.log(`[xmpp] socket closed`);
+        this.#stopKeepalive();
+        doneErr(new Error("XMPP socket closed before handshake finished"));
         this.emit("close");
       });
 
@@ -389,29 +528,18 @@ export class RiotXmppClient extends EventEmitter {
     let lol = null;
     if (gameMatch) {
       const games = gameMatch[1];
-      const lolMatch = games.match(/<league_of_legends>([\s\S]*?)<\/league_of_legends>/);
+      const lolMatch = games.match(/<league_of_legends\b[^>]*>([\s\S]*?)<\/league_of_legends>/);
       if (lolMatch) {
         const lolXml = lolMatch[1];
-        const stMatch = lolXml.match(/<st>([^<]*)<\/st>/);
-        const pMatch = lolXml.match(/<p>([\s\S]*?)<\/p>/);
-        let detail = null;
-        if (pMatch && pMatch[1]) {
-          const decoded = pMatch[1]
-            .replaceAll("&quot;", '"')
-            .replaceAll("&amp;", "&")
-            .replaceAll("&lt;", "<")
-            .replaceAll("&gt;", ">")
-            .replaceAll("&apos;", "'");
-          try {
-            detail = JSON.parse(decoded);
-          } catch {
-            detail = null;
-          }
-        }
+        const stMatch = lolXml.match(/<st\b[^>]*>([^<]*)<\/st>/);
+        const pMatch = lolXml.match(/<p\b[^>]*>([\s\S]*?)<\/p>/);
+        const rawP = pMatch && pMatch[1] ? pMatch[1] : null;
+        const detail = decodePresencePayload(rawP);
         lol = {
           present: true,
           state: stMatch ? stMatch[1] : null,
           detail,
+          rawP,
           raw: lolXml,
         };
       }
@@ -431,43 +559,92 @@ export class RiotXmppClient extends EventEmitter {
 
   async fetchRoster() {
     // Riot server returns 503 if we query roster before sending initial presence.
-    // Send presence first so the server marks us as "available", then query.
-    this.#writeRaw(`<presence/>`);
+    // Send an OFFLINE/stealth presence so the server activates our session and
+    // streams friend presences WITHOUT ever broadcasting us as Online (preserves Deceive!).
+    this.#writeRaw(`<presence><show>offline</show></presence>`);
     await new Promise((r) => setTimeout(r, 200));
 
-    const id = `roster_${this.iqCounter++}`;
-    const promise = this.#expectIqResult(id);
-    this.#writeRaw(`<iq id="${id}" type="get"><query xmlns="jabber:iq:roster"/></iq>`);
-    const result = await promise;
+    const queryRoster = async (xmlns) => {
+      const id = `roster_${this.iqCounter++}`;
+      const promise = this.#expectIqResult(id);
+      this.#writeRaw(`<iq id="${id}" type="get"><query xmlns="${xmlns}"/></iq>`);
+      return promise;
+    };
+
+    let result = "";
+    try {
+      result = await queryRoster("jabber:iq:riotgames:roster");
+    } catch {
+      result = await queryRoster("jabber:iq:roster");
+    }
+
+    const unescapeXml = (s) =>
+      String(s || "")
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+        .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(parseInt(d, 10)))
+        .replaceAll("&quot;", '"')
+        .replaceAll("&apos;", "'")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&amp;", "&");
 
     const items = [];
-    const itemRe = /<item\b([^>]*)\/?>(?:([\s\S]*?)<\/item>)?/g;
+    const itemRe = /<item\b([^>]*?)(?:\/>|>([\s\S]*?)<\/item>)/g;
     let m;
     while ((m = itemRe.exec(result)) !== null) {
-      const itemAttrs = m[1];
-      const jid = attr(`<item ${itemAttrs}>`, "jid");
-      const name = attr(`<item ${itemAttrs}>`, "name");
-      if (!jid) continue;
+      const itemAttrs = m[1] || "";
+      const itemBody = m[2] || "";
+      const itemOpen = `<item ${itemAttrs}>`;
+      const jid = attr(itemOpen, "jid");
+      const puuid = attr(itemOpen, "puuid") || (jid ? jid.split("@")[0] : "");
+      if (!puuid) continue;
+
+      let gameName = "";
+      let tagLine = "";
+      const idTagMatch = itemBody.match(/<id\b[^>]*>/);
+      if (idTagMatch) {
+        gameName = unescapeXml(attr(idTagMatch[0], "name") || "");
+        tagLine = unescapeXml(attr(idTagMatch[0], "tagline") || "");
+      }
+      if (!gameName) {
+        const rawName = unescapeXml(attr(itemOpen, "name") || "");
+        if (rawName.includes("#")) {
+          const idx = rawName.indexOf("#");
+          gameName = rawName.slice(0, idx);
+          tagLine = rawName.slice(idx + 1);
+        } else {
+          gameName = rawName;
+        }
+      }
+
       items.push({
-        jid,
-        puuid: jid.split("@")[0],
-        name: name || "",
+        jid: jid || `${puuid}@${this.serverDomain}`,
+        puuid,
+        gameName,
+        tagLine,
+        name: tagLine ? `${gameName}#${tagLine}` : gameName,
       });
     }
     return items;
   }
 
-  // Tell server we're available so it sends us initial presences for the roster.
+  // Tell server we're listening (stealth offline presence so we never appear online to friends).
   sendInitialPresence() {
-    this.#writeRaw(`<presence/>`);
+    this.#writeRaw(`<presence><show>offline</show></presence>`);
   }
 
   close() {
+    this.#stopKeepalive();
     try {
-      this.#writeRaw(`</stream:stream>`);
+      if (this.socket && !this.socket.destroyed) {
+        this.#writeRaw(`</stream:stream>`);
+      }
     } catch {}
     try {
       this.socket?.end();
+    } catch {}
+    try {
+      this.socket?.destroy();
     } catch {}
   }
 }

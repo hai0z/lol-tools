@@ -1,8 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { findRiotClientLockfile, readLockfile, RiotClientApi } from "../lcu.js";
+import { findLoLClientLockfile, readLoLLockfile, LeagueClient } from "./league-client.js";
 
-// Cache file lives in project root.
+// Cache file lives in active data directory (project root in dev, %APPDATA%\lol-tracker in .exe).
 const CACHE_PATH = path.resolve(process.cwd(), "namecache.json");
 
 export class NameCache {
@@ -35,33 +36,129 @@ export class NameCache {
 
   label(puuid) {
     const e = this.get(puuid);
-    if (!e) return puuid.slice(0, 8) + "...";
+    if (!e || !e.gameName) return puuid.slice(0, 8) + "...";
     return e.tagLine ? `${e.gameName}#${e.tagLine}` : e.gameName;
   }
 
-  async refreshFromRiotClient() {
-    const lockfilePath = await findRiotClientLockfile();
-    if (!lockfilePath) {
-      this.logger.warn(`[namecache] Riot Client not running — using existing cache (${this.map.size} entries)`);
-      return false;
-    }
-    try {
-      const lock = await readLockfile(lockfilePath);
-      const api = new RiotClientApi({ port: lock.port, password: lock.password, logger: this.logger });
-      const friends = await api.getFriends();
-      const now = Date.now();
-      let added = 0;
-      for (const f of friends) {
-        if (!f.puuid) continue;
-        this.map.set(f.puuid, { gameName: f.game_name, tagLine: f.game_tag, updatedAt: now });
-        added++;
+  async mergeEntries(entries = []) {
+    const now = Date.now();
+    let updated = 0;
+    for (const item of entries) {
+      if (!item?.puuid || !item?.gameName) continue;
+      const prev = this.map.get(item.puuid);
+      const nextIcon =
+        Number.isFinite(Number(item.iconId)) && Number(item.iconId) > 0
+          ? Number(item.iconId)
+          : prev?.iconId ?? null;
+      const nextTag = item.tagLine || prev?.tagLine || "";
+      if (
+        !prev ||
+        prev.gameName !== item.gameName ||
+        prev.tagLine !== nextTag ||
+        prev.iconId !== nextIcon
+      ) {
+        this.map.set(item.puuid, {
+          gameName: item.gameName,
+          tagLine: nextTag,
+          iconId: nextIcon,
+          updatedAt: now,
+        });
+        updated++;
       }
-      await this.save();
-      this.logger.log(`[namecache] refreshed ${added} entries from Riot Client`);
-      return true;
-    } catch (err) {
-      this.logger.warn(`[namecache] refresh failed: ${err.message}`);
-      return false;
     }
+    if (updated > 0) {
+      try { await this.save(); } catch {}
+      this.logger.log(`[namecache] merged ${updated} entries (total=${this.map.size})`);
+    }
+    return updated;
+  }
+
+  setIcon(puuid, iconId) {
+    const id = Number(iconId);
+    if (!puuid || !Number.isFinite(id) || id <= 0) return false;
+    const prev = this.map.get(puuid);
+    if (!prev || prev.iconId === id) return false;
+    prev.iconId = id;
+    prev.updatedAt = Date.now();
+    if (!this._saveTimer) {
+      this._saveTimer = setTimeout(() => {
+        this._saveTimer = null;
+        this.save().catch(() => {});
+      }, 4000);
+    }
+    return true;
+  }
+
+  async refreshFromRiotClient() {
+    let anyOk = false;
+
+    // 1. Try LoL Client (LCU) /lol-chat/v1/friends FIRST because it includes real Summoner `icon` IDs for all friends!
+    try {
+      const lolLock = await findLoLClientLockfile();
+      if (lolLock) {
+        const lock = await readLoLLockfile(lolLock);
+        const lcu = new LeagueClient({ port: lock.port, password: lock.password, logger: this.logger });
+        const friends = await lcu.get("/lol-chat/v1/friends");
+        const normalized = (friends || [])
+          .filter((f) => f?.puuid && (f?.gameName || f?.name))
+          .map((f) => ({
+            puuid: f.puuid,
+            gameName: f.gameName || f.name,
+            tagLine: f.gameTag || "",
+            iconId: Number(f.icon) > 0 ? Number(f.icon) : null,
+          }));
+        // Also capture the logged-in user's own Summoner Name + Profile Icon
+        try {
+          const me = await lcu.get("/lol-chat/v1/me");
+          if (me?.puuid && (me?.gameName || me?.name)) {
+            normalized.push({
+              puuid: me.puuid,
+              gameName: me.gameName || me.name,
+              tagLine: me.gameTag || "",
+              iconId: Number(me.icon) > 0 ? Number(me.icon) : null,
+            });
+          }
+        } catch {}
+        if (normalized.length > 0) {
+          await this.mergeEntries(normalized);
+          this.logger.log(`[namecache] refreshed ${normalized.length} entries + avatars from LoL Client`);
+          anyOk = true;
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`[namecache] LCU refresh failed: ${err.message}`);
+    }
+
+    // 2. Also check Riot Client local chat API if LCU wasn't open
+    if (!anyOk) {
+      const lockfilePath = await findRiotClientLockfile();
+      if (lockfilePath) {
+        try {
+          const lock = await readLockfile(lockfilePath);
+          const api = new RiotClientApi({ port: lock.port, password: lock.password, logger: this.logger });
+          const friends = await api.getFriends();
+          const normalized = (friends || [])
+            .filter((f) => f?.puuid && f?.game_name)
+            .map((f) => ({
+              puuid: f.puuid,
+              gameName: f.game_name,
+              tagLine: f.game_tag || "",
+              iconId: Number(f.icon) > 0 ? Number(f.icon) : null,
+            }));
+          if (normalized.length > 0) {
+            await this.mergeEntries(normalized);
+            this.logger.log(`[namecache] refreshed ${normalized.length} entries from Riot Client`);
+            anyOk = true;
+          }
+        } catch (err) {
+          this.logger.warn(`[namecache] Riot Client refresh failed: ${err.message}`);
+        }
+      }
+    }
+
+    if (!anyOk) {
+      this.logger.warn(`[namecache] local clients unavailable — using existing cache (${this.map.size} entries)`);
+    }
+    return anyOk;
   }
 }

@@ -56,35 +56,66 @@ export class AutoAcceptManager {
 
   async #pollReadyCheck() {
     while (this.running && this.lcu) {
+      let nextDelayMs = 2000;
       try {
-        const rc = await this.lcu.get("/lol-matchmaking/v1/ready-check");
-        // rc.state: "Invalid" / "InProgress" / "EndOfGame" ...
-        // rc.playerResponse: "None" / "Accepted" / "Declined"
-        if (rc && rc.state === "InProgress" && rc.playerResponse === "None") {
-          this.logger.log(`[auto-accept] ready-check pop detected — accepting`);
+        const phase = await this.lcu.get("/lol-gameflow/v1/gameflow-phase");
+        if (phase === "ReadyCheck" || phase === "Matchmaking") {
+          nextDelayMs = phase === "ReadyCheck" ? 600 : 1200;
           try {
-            await this.lcu.post("/lol-matchmaking/v1/ready-check/accept");
-            this.logger.log(`[auto-accept] ✓ accepted`);
-            if (this.onAcceptSuccess) {
-              try { await this.onAcceptSuccess(); } catch {}
+            const rc = await this.lcu.get("/lol-matchmaking/v1/ready-check");
+            // rc.state: "Invalid" / "InProgress" / "EndOfGame" ...
+            // rc.playerResponse: "None" / "Accepted" / "Declined"
+            if (rc && rc.state === "InProgress" && rc.playerResponse === "None") {
+              this.logger.log(`[auto-accept] ready-check pop detected — accepting`);
+              try {
+                await this.lcu.post("/lol-matchmaking/v1/ready-check/accept");
+                this.logger.log(`[auto-accept] ✓ accepted`);
+                if (this.onAcceptSuccess) {
+                  try { await this.onAcceptSuccess(); } catch {}
+                }
+                nextDelayMs = 2000;
+              } catch (acceptErr) {
+                this.logger.warn(`[auto-accept] accept POST failed: ${acceptErr.message}`);
+              }
             }
-          } catch (acceptErr) {
-            this.logger.warn(`[auto-accept] accept POST failed: ${acceptErr.message}`);
+          } catch (rcErr) {
+            if (rcErr.status !== 404) {
+              throw rcErr;
+            }
           }
+        } else if (phase === "Lobby") {
+          nextDelayMs = 2500;
+        } else if (
+          phase === "ChampSelect" ||
+          phase === "GameStart" ||
+          phase === "InProgress" ||
+          phase === "Reconnect" ||
+          phase === "WaitingForStats" ||
+          phase === "PreEndOfGame"
+        ) {
+          // Quiet during champ select & gameplay — zero ready-check 404 spam on LCU
+          nextDelayMs = 8000;
+        } else {
+          nextDelayMs = 4000;
         }
       } catch (err) {
-        // 404 = "Not attached to a matchmaking session" — normal when not in queue
         if (err.status === 404) {
-          // expected, do nothing
-        } else if (err.code === "ECONNREFUSED" || /timeout/.test(err.message)) {
+          nextDelayMs = 3000;
+        } else if (
+          err.code === "ECONNREFUSED" ||
+          err.code === "ECONNRESET" ||
+          err.code === "EPIPE" ||
+          /timeout/i.test(err.message)
+        ) {
           this.logger.warn(`[auto-accept] LoL client closed — reconnecting`);
           this.lcu = null;
           return;
         } else {
           this.logger.warn(`[auto-accept] poll error: ${err.message}`);
+          nextDelayMs = 3000;
         }
       }
-      await sleep(1000);
+      await sleep(nextDelayMs);
     }
   }
 

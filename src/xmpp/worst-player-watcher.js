@@ -11,7 +11,14 @@ const LIVE_API = { host: "127.0.0.1", port: 2999 };
 function get(path) {
   return new Promise((resolve) => {
     const req = https.request(
-      { ...LIVE_API, path, rejectUnauthorized: false, timeout: 2000 },
+      {
+        ...LIVE_API,
+        path,
+        agent: false,
+        rejectUnauthorized: false,
+        timeout: 2000,
+        headers: { Connection: "close" },
+      },
       (res) => {
         const chunks = [];
         res.on("data", (c) => chunks.push(c));

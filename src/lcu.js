@@ -36,17 +36,28 @@ export async function readLockfile(filePath) {
   };
 }
 
+// Shared non-keepAlive agent capped at 1 socket so RiotClientServices.exe's
+// RemotingServer NEVER accumulates leaked keep-alive sockets while app runs in tray.
+const SHARED_RIOT_CLIENT_AGENT = new https.Agent({
+  rejectUnauthorized: false,
+  keepAlive: false,
+  maxSockets: 1,
+});
+
 export class RiotClientApi {
   constructor({ port, password, logger = console }) {
     this.port = port;
     this.password = password;
     this.logger = logger;
-    this.agent = new https.Agent({ rejectUnauthorized: false, keepAlive: true });
+    this.agent = SHARED_RIOT_CLIENT_AGENT;
     this.authHeader = "Basic " + Buffer.from(`riot:${password}`).toString("base64");
   }
 
   #request(p) {
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const doneOk = (v) => { if (!settled) { settled = true; resolve(v); } };
+      const doneErr = (e) => { if (!settled) { settled = true; reject(e); } };
       const req = https.request(
         {
           host: "127.0.0.1",
@@ -54,26 +65,36 @@ export class RiotClientApi {
           path: p,
           method: "GET",
           agent: this.agent,
-          headers: { Authorization: this.authHeader, Accept: "application/json" },
+          timeout: 4000,
+          headers: {
+            Authorization: this.authHeader,
+            Accept: "application/json",
+            Connection: "close",
+          },
         },
         (res) => {
           const chunks = [];
           res.on("data", (c) => chunks.push(c));
+          res.on("error", doneErr);
           res.on("end", () => {
             const body = Buffer.concat(chunks).toString("utf8");
             if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
               try {
-                resolve(body ? JSON.parse(body) : null);
+                doneOk(body ? JSON.parse(body) : null);
               } catch {
-                reject(new Error(`RiotClient ${p}: invalid JSON — ${body.slice(0, 100)}`));
+                doneErr(new Error(`RiotClient ${p}: invalid JSON — ${body.slice(0, 100)}`));
               }
             } else {
-              reject(new Error(`RiotClient ${res.statusCode} ${p}: ${body.slice(0, 200)}`));
+              doneErr(new Error(`RiotClient ${res.statusCode} ${p}: ${body.slice(0, 200)}`));
             }
           });
         },
       );
-      req.on("error", reject);
+      req.on("error", doneErr);
+      req.on("timeout", () => {
+        req.destroy();
+        doneErr(new Error(`RiotClient timeout ${p}`));
+      });
       req.end();
     });
   }

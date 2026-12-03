@@ -13,13 +13,13 @@ const REAUTH_PARAMS = {
   scope: "openid link ban lol_region account",
 };
 
-function buildAuthorizeUrl() {
+export function buildAuthorizeUrl() {
   const u = new URL("https://auth.riotgames.com/authorize");
   for (const [k, v] of Object.entries(REAUTH_PARAMS)) u.searchParams.set(k, v);
   return u.toString();
 }
 
-function parseTokenFromRedirect(location) {
+export function parseTokenFromRedirect(location) {
   // Location header looks like: http://localhost/redirect#access_token=...&scope=...&id_token=...&token_type=Bearer&expires_in=3600
   if (!location) throw new Error("No Location header on /authorize response");
   const hashIdx = location.indexOf("#");

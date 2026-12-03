@@ -22,9 +22,13 @@ export function initFriends(state) {
   });
 }
 
-function ingameSince(detail) {
-  const ts = Number(detail?.timeStamp);
-  return Number.isFinite(ts) && ts > 0 ? ts : null;
+function ingameSince(friend) {
+  const fromSummary = friend?.summary?.startedAt;
+  if (Number.isFinite(fromSummary) && fromSummary > 0) return fromSummary;
+  const d = friend?.detail;
+  const ts = Number(d?.timeStamp ?? d?.timestamp ?? d?.gameStartTime ?? d?.startTime);
+  if (!Number.isFinite(ts) || ts <= 0) return null;
+  return ts < 1e12 ? ts * 1000 : ts;
 }
 
 function formatDuration(ms) {
@@ -93,26 +97,43 @@ export function renderFriends(state) {
     // Whole row clickable (except checkbox itself) to make discovery obvious
     tr.addEventListener("click", toggleWatch);
 
-    // name
+    // name with real summoner avatar (fallback to initials)
     const nameTd = document.createElement("td");
-    nameTd.className = "font-medium";
-    nameTd.textContent = f.label;
+    const initials = (f.label || "?").slice(0, 2).toUpperCase();
+    const [gName, gTag] = String(f.label || "").split("#");
+    const avatarHtml = f.avatarUrl
+      ? `<span class="avatar-chip ${f.watched ? "watched" : ""}"><img src="${escapeHtml(f.avatarUrl)}" alt="${escapeHtml(initials)}" class="avatar-chip-img" loading="lazy" onerror="this.parentElement.textContent='${escapeHtml(initials)}'"></span>`
+      : `<span class="avatar-chip ${f.watched ? "watched" : ""}">${escapeHtml(initials)}</span>`;
+    nameTd.innerHTML = `
+      <div class="flex items-center gap-2.5">
+        ${avatarHtml}
+        <span class="font-medium">${escapeHtml(gName)}</span>${gTag ? `<span class="text-base-content/40 text-[11px]">#${escapeHtml(gTag)}</span>` : ""}
+      </div>
+    `;
     tr.appendChild(nameTd);
 
-    // status
+    // status pill
     const stateTd = document.createElement("td");
     if (f.online) {
-      stateTd.innerHTML = `<span class="status-dot ${STATE_CLASS[f.state] || "online"}"></span>${STATE_LABEL[f.state] || "online"}`;
+      const stClass = STATE_CLASS[f.state] || "online";
+      const stLabel = STATE_LABEL[f.state] || "online";
+      stateTd.innerHTML = `<span class="state-pill ${stClass}"><span class="status-dot ${stClass}"></span>${escapeHtml(stLabel)}</span>`;
     } else {
-      stateTd.innerHTML = `<span class="status-dot offline"></span><span class="muted">offline</span>`;
+      stateTd.innerHTML = `<span class="state-pill offline"><span class="status-dot offline"></span>offline</span>`;
     }
     tr.appendChild(stateTd);
 
-    // champion
+    // champion with portrait
     const champTd = document.createElement("td");
     const champ = f.summary?.champion;
+    const champIcon = f.summary?.championIcon;
     if (champ) {
-      champTd.textContent = champ;
+      champTd.innerHTML = `
+        <div class="flex items-center gap-2">
+          ${champIcon ? `<img src="${escapeHtml(champIcon)}" alt="" class="champ-portrait sm" loading="lazy" onerror="this.remove()">` : ""}
+          <span class="font-semibold">${escapeHtml(champ)}</span>
+        </div>
+      `;
     } else {
       champTd.className = "muted";
       champTd.textContent = "—";
@@ -128,9 +149,9 @@ export function renderFriends(state) {
     // time in game
     const timeTd = document.createElement("td");
     timeTd.className = "text-right";
-    const since = f.state === "dnd" ? ingameSince(f.detail) : null;
+    const since = f.state === "dnd" ? ingameSince(f) : null;
     if (since) {
-      timeTd.innerHTML = `<span class="text-error font-semibold">${formatDuration(Date.now() - since)}</span>`;
+      timeTd.innerHTML = `<span class="badge badge-error badge-soft badge-xs font-semibold tabular-nums">${formatDuration(Date.now() - since)}</span>`;
     } else {
       timeTd.innerHTML = `<span class="muted">—</span>`;
     }
@@ -141,7 +162,11 @@ export function renderFriends(state) {
 
   if (filtered.length === 0) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td colspan="6" class="text-center py-8 muted italic">Không có friend phù hợp filter.</td>`;
+    tr.innerHTML = `<td colspan="6" class="text-center py-10 muted">Không có friend phù hợp bộ lọc.</td>`;
     tbody.appendChild(tr);
   }
+}
+
+function escapeHtml(s) {
+  return String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }

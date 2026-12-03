@@ -1,378 +1,5702 @@
 /* ============================================================
-   Dense info-rich layout — trading-dashboard style.
-   Built on DaisyUI 5 "business" theme.
+   LoL Tracker — RUNETERRA PRO ESPORTS HUD (2026)
+   12 Distinct Lore-Accurate Runeterra Region Themes (360° OKLCH).
+   Each region owns an exclusive ~30° primary hue slice + unique canvas tone.
    ============================================================ */
 
-/* Tab pages */
-.page { display: none; }
-.page.active { display: block; }
+/* 1. DEMACIA (H=250°) — Royal Cobalt Sapphire, Deep Royal Navy & Crown Gold */
+[data-theme="demacia"] {
+  color-scheme: dark;
+  --color-base-100: oklch(14.5% 0.048 256);
+  --color-base-200: oklch(19% 0.052 256);
+  --color-base-300: oklch(25.5% 0.056 254);
+  --color-base-content: oklch(97% 0.008 245);
 
-/* ---------- KPI tiles in header strip ---------- */
-.kpi-tile {
+  --color-primary: oklch(68% 0.20 250);
+  --color-primary-content: oklch(98% 0.006 250);
+  --color-secondary: oklch(86% 0.14 88);
+  --color-secondary-content: oklch(15% 0.03 88);
+  --color-accent: oklch(93% 0.03 245);
+  --color-accent-content: oklch(15% 0.03 250);
+  --color-neutral: oklch(22.5% 0.046 256);
+  --color-neutral-content: oklch(94% 0.01 245);
+
+  --color-info: oklch(72% 0.17 245);
+  --color-info-content: oklch(98% 0.006 245);
+  --color-success: oklch(78% 0.17 156);
+  --color-success-content: oklch(12% 0.02 156);
+  --color-warning: oklch(86% 0.14 88);
+  --color-warning-content: oklch(16% 0.03 88);
+  --color-error: oklch(66% 0.22 20);
+  --color-error-content: oklch(98% 0.01 20);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(68% 0.20 250);
+  --hex-gold: oklch(86% 0.14 88);
+  --hex-crimson: oklch(66% 0.22 20);
+  --hex-emerald: oklch(78% 0.17 156);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 38%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 56%, transparent);
+}
+
+[data-theme="demacia"] body {
+  background-image:
+    radial-gradient(800px 380px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 24%, transparent), transparent 64%),
+    radial-gradient(660px 360px at 90% -10%, color-mix(in oklch, var(--hex-gold) 18%, transparent), transparent 64%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--hex-gold) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="demacia"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--hex-gold), transparent);
+}
+
+/* 2. FRELJORD (H=212°) — True Ice Glacial Sky, Frosty Arctic Slate & Snow White */
+[data-theme="freljord"] {
+  color-scheme: dark;
+  --color-base-100: oklch(15% 0.028 222);
+  --color-base-200: oklch(19.5% 0.032 220);
+  --color-base-300: oklch(26% 0.036 218);
+  --color-base-content: oklch(97.5% 0.012 215);
+
+  --color-primary: oklch(83% 0.13 212);
+  --color-primary-content: oklch(13% 0.02 215);
+  --color-secondary: oklch(95% 0.022 218);
+  --color-secondary-content: oklch(15% 0.02 218);
+  --color-accent: oklch(76% 0.14 226);
+  --color-accent-content: oklch(12% 0.02 226);
+  --color-neutral: oklch(23% 0.028 220);
+  --color-neutral-content: oklch(94% 0.01 215);
+
+  --color-info: oklch(83% 0.13 212);
+  --color-info-content: oklch(12% 0.02 212);
+  --color-success: oklch(79% 0.16 165);
+  --color-success-content: oklch(12% 0.02 165);
+  --color-warning: oklch(83% 0.13 85);
+  --color-warning-content: oklch(16% 0.03 85);
+  --color-error: oklch(66% 0.22 18);
+  --color-error-content: oklch(98% 0.01 18);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(83% 0.13 212);
+  --hex-gold: oklch(94% 0.025 218);
+  --hex-crimson: oklch(66% 0.22 18);
+  --hex-emerald: oklch(79% 0.16 165);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 34%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--color-secondary) 46%, transparent);
+}
+
+[data-theme="freljord"] body {
+  background-image:
+    radial-gradient(820px 380px at 16% -8%, color-mix(in oklch, var(--hex-cyan) 22%, transparent), transparent 64%),
+    radial-gradient(660px 340px at 88% -8%, color-mix(in oklch, var(--color-secondary) 16%, transparent), transparent 62%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--color-secondary) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="freljord"] .bento-card::before {
+  background: linear-gradient(90deg, var(--color-secondary), var(--hex-cyan), transparent);
+}
+
+/* 3. SHURIMA (H=82°) — Ascended Sun-Disc Gold, Warm Desert Sandstone & Terracotta */
+[data-theme="shurima"] {
+  color-scheme: dark;
+  --color-base-100: oklch(14% 0.028 72);
+  --color-base-200: oklch(18.5% 0.032 72);
+  --color-base-300: oklch(25% 0.036 70);
+  --color-base-content: oklch(96.5% 0.016 84);
+
+  --color-primary: oklch(83% 0.18 82);
+  --color-primary-content: oklch(14% 0.03 80);
+  --color-secondary: oklch(68% 0.18 38);
+  --color-secondary-content: oklch(98% 0.01 38);
+  --color-accent: oklch(90% 0.12 90);
+  --color-accent-content: oklch(16% 0.03 90);
+  --color-neutral: oklch(22% 0.03 72);
+  --color-neutral-content: oklch(93% 0.014 84);
+
+  --color-info: oklch(76% 0.14 215);
+  --color-info-content: oklch(14% 0.02 215);
+  --color-success: oklch(78% 0.17 156);
+  --color-success-content: oklch(14% 0.02 156);
+  --color-warning: oklch(83% 0.18 82);
+  --color-warning-content: oklch(16% 0.03 82);
+  --color-error: oklch(65% 0.22 22);
+  --color-error-content: oklch(98% 0.01 22);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(83% 0.18 82);
+  --hex-gold: oklch(68% 0.18 38);
+  --hex-crimson: oklch(65% 0.22 22);
+  --hex-emerald: oklch(78% 0.17 156);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 34%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 48%, transparent);
+}
+
+[data-theme="shurima"] body {
+  background-image:
+    radial-gradient(800px 380px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 22%, transparent), transparent 64%),
+    radial-gradient(660px 360px at 90% -10%, color-mix(in oklch, var(--color-secondary) 18%, transparent), transparent 62%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--color-secondary) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="shurima"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--color-secondary), transparent);
+}
+
+/* 4. NOXUS (H=18°) — Pitch-Black Iron Bastion, Blood Crimson & Forged Steel */
+[data-theme="noxus"] {
+  color-scheme: dark;
+  --color-base-100: oklch(10.5% 0.014 16);
+  --color-base-200: oklch(14.8% 0.018 16);
+  --color-base-300: oklch(21.5% 0.022 18);
+  --color-base-content: oklch(95.5% 0.008 20);
+
+  --color-primary: oklch(62% 0.25 18);
+  --color-primary-content: oklch(99% 0.008 18);
+  --color-secondary: oklch(74% 0.018 245);
+  --color-secondary-content: oklch(13% 0.01 245);
+  --color-accent: oklch(72% 0.20 12);
+  --color-accent-content: oklch(98% 0.01 12);
+  --color-neutral: oklch(18.5% 0.014 16);
+  --color-neutral-content: oklch(92% 0.008 20);
+
+  --color-info: oklch(72% 0.14 230);
+  --color-info-content: oklch(12% 0.02 230);
+  --color-success: oklch(78% 0.17 155);
+  --color-success-content: oklch(12% 0.02 155);
+  --color-warning: oklch(80% 0.14 75);
+  --color-warning-content: oklch(16% 0.03 75);
+  --color-error: oklch(62% 0.25 18);
+  --color-error-content: oklch(99% 0.008 18);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(62% 0.25 18);
+  --hex-gold: oklch(74% 0.018 245);
+  --hex-crimson: oklch(62% 0.25 18);
+  --hex-emerald: oklch(78% 0.17 155);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 36%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--color-secondary) 44%, transparent);
+}
+
+[data-theme="noxus"] body {
+  background-image:
+    radial-gradient(820px 380px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 24%, transparent), transparent 64%),
+    radial-gradient(620px 320px at 90% -10%, color-mix(in oklch, var(--color-secondary) 12%, transparent), transparent 62%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="noxus"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--color-secondary), transparent);
+}
+
+/* 5. IONIA (H=344°) — Spirit Blossom Sakura Rose, Warm Temple Plum-Wood & Soft Jade */
+[data-theme="ionia"] {
+  color-scheme: dark;
+  --color-base-100: oklch(13.5% 0.026 356);
+  --color-base-200: oklch(18% 0.032 356);
+  --color-base-300: oklch(24.5% 0.036 355);
+  --color-base-content: oklch(97% 0.012 350);
+
+  --color-primary: oklch(78% 0.18 344);
+  --color-primary-content: oklch(14% 0.03 344);
+  --color-secondary: oklch(82% 0.12 168);
+  --color-secondary-content: oklch(12% 0.02 168);
+  --color-accent: oklch(87% 0.10 355);
+  --color-accent-content: oklch(16% 0.02 355);
+  --color-neutral: oklch(21.5% 0.028 356);
+  --color-neutral-content: oklch(94% 0.012 350);
+
+  --color-info: oklch(82% 0.12 168);
+  --color-info-content: oklch(12% 0.02 168);
+  --color-success: oklch(80% 0.15 162);
+  --color-success-content: oklch(12% 0.02 162);
+  --color-warning: oklch(84% 0.13 84);
+  --color-warning-content: oklch(16% 0.03 84);
+  --color-error: oklch(66% 0.22 18);
+  --color-error-content: oklch(98% 0.01 18);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(78% 0.18 344);
+  --hex-gold: oklch(82% 0.12 168);
+  --hex-crimson: oklch(66% 0.22 18);
+  --hex-emerald: oklch(80% 0.15 162);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 32%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--color-secondary) 44%, transparent);
+}
+
+[data-theme="ionia"] body {
+  background-image:
+    radial-gradient(800px 380px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 22%, transparent), transparent 64%),
+    radial-gradient(640px 340px at 90% -10%, color-mix(in oklch, var(--color-secondary) 16%, transparent), transparent 62%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4.2%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--color-secondary) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="ionia"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--color-secondary), transparent);
+}
+
+/* 6. PILTOVER & ZAUN (H=118°) — Acid Chemtech Lime, Industrial Charcoal & Hextech Brass */
+[data-theme="zaun"] {
+  color-scheme: dark;
+  --color-base-100: oklch(11% 0.014 118);
+  --color-base-200: oklch(15.5% 0.018 118);
+  --color-base-300: oklch(22% 0.022 118);
+  --color-base-content: oklch(96% 0.012 118);
+
+  --color-primary: oklch(84% 0.22 118);
+  --color-primary-content: oklch(12% 0.03 118);
+  --color-secondary: oklch(77% 0.14 70);
+  --color-secondary-content: oklch(14% 0.02 70);
+  --color-accent: oklch(88% 0.18 106);
+  --color-accent-content: oklch(14% 0.02 106);
+  --color-neutral: oklch(19.5% 0.016 118);
+  --color-neutral-content: oklch(93% 0.01 118);
+
+  --color-info: oklch(75% 0.15 205);
+  --color-info-content: oklch(12% 0.02 205);
+  --color-success: oklch(84% 0.22 118);
+  --color-success-content: oklch(12% 0.03 118);
+  --color-warning: oklch(77% 0.14 70);
+  --color-warning-content: oklch(16% 0.03 70);
+  --color-error: oklch(66% 0.23 20);
+  --color-error-content: oklch(98% 0.01 20);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(84% 0.22 118);
+  --hex-gold: oklch(77% 0.14 70);
+  --hex-crimson: oklch(66% 0.23 20);
+  --hex-emerald: oklch(84% 0.22 118);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 32%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 46%, transparent);
+}
+
+[data-theme="zaun"] body {
+  background-image:
+    radial-gradient(800px 360px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 20%, transparent), transparent 64%),
+    radial-gradient(640px 340px at 90% -10%, color-mix(in oklch, var(--hex-gold) 16%, transparent), transparent 62%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4.2%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--hex-gold) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="zaun"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--hex-gold), transparent);
+}
+
+/* 7. SHADOW ISLES (H=182°) — Pitch Black Mist, Spectral Ruination Mint-Teal & Ghost Ash */
+[data-theme="shadowisles"] {
+  color-scheme: dark;
+  --color-base-100: oklch(9.5% 0.022 188);
+  --color-base-200: oklch(14% 0.026 188);
+  --color-base-300: oklch(20.5% 0.030 186);
+  --color-base-content: oklch(95% 0.016 182);
+
+  --color-primary: oklch(78% 0.16 182);
+  --color-primary-content: oklch(11% 0.02 182);
+  --color-secondary: oklch(68% 0.03 200);
+  --color-secondary-content: oklch(12% 0.01 200);
+  --color-accent: oklch(86% 0.14 176);
+  --color-accent-content: oklch(11% 0.02 176);
+  --color-neutral: oklch(17.5% 0.024 188);
+  --color-neutral-content: oklch(92% 0.014 182);
+
+  --color-info: oklch(78% 0.16 182);
+  --color-info-content: oklch(11% 0.02 182);
+  --color-success: oklch(78% 0.16 182);
+  --color-success-content: oklch(11% 0.02 182);
+  --color-warning: oklch(82% 0.13 88);
+  --color-warning-content: oklch(16% 0.03 88);
+  --color-error: oklch(65% 0.22 18);
+  --color-error-content: oklch(98% 0.01 18);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(78% 0.16 182);
+  --hex-gold: oklch(68% 0.03 200);
+  --hex-crimson: oklch(65% 0.22 18);
+  --hex-emerald: oklch(78% 0.16 182);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 32%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--color-secondary) 44%, transparent);
+}
+
+[data-theme="shadowisles"] body {
+  background-image:
+    radial-gradient(840px 380px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 22%, transparent), transparent 64%),
+    radial-gradient(640px 340px at 88% 108%, color-mix(in oklch, var(--hex-cyan) 16%, transparent), transparent 64%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--hex-cyan) 3%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="shadowisles"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--color-secondary), transparent);
+}
+
+/* 8. MOUNT TARGON (H=280°) — Celestial Starlight Violet, Astral Indigo & Solari Gold */
+[data-theme="targon"] {
+  color-scheme: dark;
+  --color-base-100: oklch(11.5% 0.044 276);
+  --color-base-200: oklch(16% 0.048 276);
+  --color-base-300: oklch(22.5% 0.052 276);
+  --color-base-content: oklch(96.5% 0.012 280);
+
+  --color-primary: oklch(75% 0.19 280);
+  --color-primary-content: oklch(13% 0.03 280);
+  --color-secondary: oklch(86% 0.15 84);
+  --color-secondary-content: oklch(15% 0.03 84);
+  --color-accent: oklch(82% 0.14 235);
+  --color-accent-content: oklch(13% 0.025 235);
+  --color-neutral: oklch(20% 0.042 276);
+  --color-neutral-content: oklch(93% 0.014 280);
+
+  --color-info: oklch(78% 0.15 232);
+  --color-info-content: oklch(12% 0.025 232);
+  --color-success: oklch(78% 0.16 162);
+  --color-success-content: oklch(12% 0.02 162);
+  --color-warning: oklch(86% 0.15 84);
+  --color-warning-content: oklch(16% 0.03 84);
+  --color-error: oklch(66% 0.22 20);
+  --color-error-content: oklch(98% 0.01 20);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(75% 0.19 280);
+  --hex-gold: oklch(86% 0.15 84);
+  --hex-crimson: oklch(66% 0.22 20);
+  --hex-emerald: oklch(78% 0.16 162);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 32%, color-mix(in oklch, var(--hex-gold) 14%, transparent));
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 50%, transparent);
+}
+
+[data-theme="targon"] body {
+  background-image:
+    radial-gradient(820px 380px at 16% -8%, color-mix(in oklch, var(--hex-cyan) 24%, transparent), transparent 64%),
+    radial-gradient(660px 360px at 88% -8%, color-mix(in oklch, var(--hex-gold) 18%, transparent), transparent 62%),
+    radial-gradient(540px 300px at 55% 108%, color-mix(in oklch, var(--color-accent) 14%, transparent), transparent 66%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--hex-gold) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="targon"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--hex-gold), transparent);
+}
+
+/* 9. BILGEWATER (H=44°) — Burnt Pirate Copper, Dark Rum-Wood Brown & Deep Harbor Teal */
+[data-theme="bilgewater"] {
+  color-scheme: dark;
+  --color-base-100: oklch(12.5% 0.028 44);
+  --color-base-200: oklch(17% 0.032 44);
+  --color-base-300: oklch(23.5% 0.036 44);
+  --color-base-content: oklch(96% 0.014 62);
+
+  --color-primary: oklch(72% 0.19 44);
+  --color-primary-content: oklch(14% 0.03 44);
+  --color-secondary: oklch(68% 0.11 198);
+  --color-secondary-content: oklch(12% 0.02 198);
+  --color-accent: oklch(81% 0.15 62);
+  --color-accent-content: oklch(15% 0.03 62);
+  --color-neutral: oklch(20.5% 0.028 44);
+  --color-neutral-content: oklch(93% 0.012 62);
+
+  --color-info: oklch(68% 0.11 198);
+  --color-info-content: oklch(12% 0.02 198);
+  --color-success: oklch(76% 0.16 158);
+  --color-success-content: oklch(12% 0.02 158);
+  --color-warning: oklch(81% 0.15 68);
+  --color-warning-content: oklch(16% 0.03 68);
+  --color-error: oklch(64% 0.23 22);
+  --color-error-content: oklch(98% 0.01 22);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(72% 0.19 44);
+  --hex-gold: oklch(81% 0.15 62);
+  --hex-crimson: oklch(64% 0.23 22);
+  --hex-emerald: oklch(68% 0.11 198);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 32%, color-mix(in oklch, var(--color-secondary) 14%, transparent));
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 45%, transparent);
+}
+
+[data-theme="bilgewater"] body {
+  background-image:
+    radial-gradient(780px 360px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 22%, transparent), transparent 64%),
+    radial-gradient(660px 360px at 90% -10%, color-mix(in oklch, var(--color-secondary) 18%, transparent), transparent 62%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4.2%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--color-secondary) 4%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="bilgewater"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--color-secondary), transparent);
+}
+
+/* 10. IXTAL (H=152°) — Deep Rainforest Emerald, Canopy Moss & Sunlit Jade-Gold */
+[data-theme="ixtal"] {
+  color-scheme: dark;
+  --color-base-100: oklch(12.5% 0.036 154);
+  --color-base-200: oklch(17% 0.042 154);
+  --color-base-300: oklch(23.5% 0.046 152);
+  --color-base-content: oklch(96.5% 0.012 145);
+
+  --color-primary: oklch(73% 0.19 152);
+  --color-primary-content: oklch(12% 0.03 152);
+  --color-secondary: oklch(85% 0.14 96);
+  --color-secondary-content: oklch(15% 0.03 96);
+  --color-accent: oklch(76% 0.14 198);
+  --color-accent-content: oklch(13% 0.025 198);
+  --color-neutral: oklch(20.5% 0.036 154);
+  --color-neutral-content: oklch(93% 0.012 145);
+
+  --color-info: oklch(76% 0.14 198);
+  --color-info-content: oklch(12% 0.02 198);
+  --color-success: oklch(73% 0.19 152);
+  --color-success-content: oklch(12% 0.02 152);
+  --color-warning: oklch(85% 0.14 96);
+  --color-warning-content: oklch(16% 0.03 96);
+  --color-error: oklch(66% 0.22 22);
+  --color-error-content: oklch(98% 0.01 22);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(73% 0.19 152);
+  --hex-gold: oklch(85% 0.14 96);
+  --hex-crimson: oklch(66% 0.22 22);
+  --hex-emerald: oklch(73% 0.19 152);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 32%, color-mix(in oklch, var(--hex-gold) 14%, transparent));
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 48%, transparent);
+}
+
+[data-theme="ixtal"] body {
+  background-image:
+    radial-gradient(780px 360px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 22%, transparent), transparent 64%),
+    radial-gradient(660px 360px at 88% -10%, color-mix(in oklch, var(--hex-gold) 18%, transparent), transparent 62%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4.2%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--hex-gold) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="ixtal"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--hex-gold), transparent);
+}
+
+/* 11. BANDLE CITY (H=30°) — Whimsical Yordle Peach-Coral, Honey Starlight & Twilight Sky */
+[data-theme="bandle"] {
+  color-scheme: dark;
+  --color-base-100: oklch(15% 0.044 265);
+  --color-base-200: oklch(19.5% 0.050 265);
+  --color-base-300: oklch(26% 0.054 263);
+  --color-base-content: oklch(97.5% 0.012 95);
+
+  --color-primary: oklch(80% 0.16 30);
+  --color-primary-content: oklch(14% 0.03 30);
+  --color-secondary: oklch(90% 0.15 95);
+  --color-secondary-content: oklch(16% 0.03 95);
+  --color-accent: oklch(82% 0.14 190);
+  --color-accent-content: oklch(12% 0.02 190);
+  --color-neutral: oklch(23% 0.046 265);
+  --color-neutral-content: oklch(94% 0.012 95);
+
+  --color-info: oklch(82% 0.14 190);
+  --color-info-content: oklch(12% 0.02 190);
+  --color-success: oklch(80% 0.17 156);
+  --color-success-content: oklch(12% 0.02 156);
+  --color-warning: oklch(90% 0.15 95);
+  --color-warning-content: oklch(16% 0.03 95);
+  --color-error: oklch(68% 0.22 20);
+  --color-error-content: oklch(98% 0.01 20);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(80% 0.16 30);
+  --hex-gold: oklch(90% 0.15 95);
+  --hex-crimson: oklch(68% 0.22 20);
+  --hex-emerald: oklch(80% 0.17 156);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 32%, color-mix(in oklch, var(--hex-gold) 18%, transparent));
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 52%, transparent);
+}
+
+[data-theme="bandle"] body {
+  background-image:
+    radial-gradient(780px 360px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 22%, transparent), transparent 64%),
+    radial-gradient(660px 360px at 90% -10%, color-mix(in oklch, var(--color-secondary) 22%, transparent), transparent 62%),
+    radial-gradient(500px 280px at 52% 110%, color-mix(in oklch, var(--hex-gold) 15%, transparent), transparent 65%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--color-secondary) 4%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="bandle"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--hex-gold), var(--color-secondary));
+}
+
+/* 12. THE VOID (H=310°) — Pitch Black-Hole Abyss, Electric Rift Magenta & Neon Fuchsia */
+[data-theme="void"] {
+  color-scheme: dark;
+  --color-base-100: oklch(9% 0.026 310);
+  --color-base-200: oklch(13.5% 0.034 310);
+  --color-base-300: oklch(20% 0.042 310);
+  --color-base-content: oklch(96.5% 0.016 310);
+
+  --color-primary: oklch(66% 0.28 310);
+  --color-primary-content: oklch(99% 0.005 310);
+  --color-secondary: oklch(70% 0.25 332);
+  --color-secondary-content: oklch(12% 0.03 332);
+  --color-accent: oklch(74% 0.20 296);
+  --color-accent-content: oklch(12% 0.03 296);
+  --color-neutral: oklch(17.5% 0.034 310);
+  --color-neutral-content: oklch(93% 0.016 310);
+
+  --color-info: oklch(72% 0.20 290);
+  --color-info-content: oklch(12% 0.02 290);
+  --color-success: oklch(78% 0.17 160);
+  --color-success-content: oklch(12% 0.02 160);
+  --color-warning: oklch(82% 0.15 84);
+  --color-warning-content: oklch(16% 0.03 84);
+  --color-error: oklch(66% 0.24 18);
+  --color-error-content: oklch(98% 0.01 18);
+
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3rem;
+  --radius-box: 0.35rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --hex-cyan: oklch(66% 0.28 310);
+  --hex-gold: oklch(70% 0.25 332);
+  --hex-crimson: oklch(66% 0.24 18);
+  --hex-emerald: oklch(78% 0.17 160);
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 36%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 48%, transparent);
+}
+
+[data-theme="void"] body {
+  background-image:
+    radial-gradient(840px 380px at 14% -8%, color-mix(in oklch, var(--hex-cyan) 26%, transparent), transparent 64%),
+    radial-gradient(660px 360px at 90% -10%, color-mix(in oklch, var(--hex-gold) 20%, transparent), transparent 62%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--hex-gold) 3.8%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+[data-theme="void"] .bento-card::before {
+  background: linear-gradient(90deg, var(--hex-cyan), var(--hex-gold), transparent);
+}
+
+:root {
+  --hud-line: color-mix(in oklch, var(--hex-cyan) 18%, transparent);
+  --hud-line-gold: color-mix(in oklch, var(--hex-gold) 30%, transparent);
+  --hud-line-soft: color-mix(in oklch, var(--color-base-content) 10%, transparent);
+  --hud-surface: linear-gradient(
+    165deg,
+    color-mix(in oklch, var(--color-base-200) 94%, var(--hex-cyan) 4%),
+    color-mix(in oklch, var(--color-base-100) 96%, var(--color-base-200))
+  );
+  --text-muted: color-mix(in oklch, var(--color-base-content) 64%, transparent);
+  --text-subtle: color-mix(in oklch, var(--color-base-content) 46%, transparent);
+}
+
+/* Theme switcher cards & topbar swatch button */
+.theme-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 0 16px;
-  min-width: 110px;
+  gap: 8px;
+  padding: 11px 12px;
+  text-align: left;
+  cursor: pointer;
+  background: color-mix(in oklch, var(--color-base-100) 70%, transparent);
+  border: 1px solid var(--hud-line-soft);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  transition: border-color 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
+}
+
+.theme-card:hover {
+  border-color: var(--hud-line);
+  transform: translateY(-1px);
+  background: color-mix(in oklch, var(--hex-cyan) 7%, var(--color-base-100));
+}
+
+.theme-card.active {
+  border-color: var(--hex-cyan);
+  background: color-mix(in oklch, var(--hex-cyan) 13%, var(--color-base-100));
+  box-shadow: inset 0 2px 0 var(--hex-cyan), 0 0 18px -10px var(--hex-cyan);
+}
+
+/* Per-Region Champion Splash Picker Gallery */
+.region-champ-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--hud-line-soft);
+  background: var(--color-base-200);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.region-champ-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklch, var(--color-primary) 70%, transparent);
+}
+
+.region-champ-card.active {
+  border-color: var(--color-primary);
+  box-shadow:
+    0 0 0 1px var(--color-primary),
+    0 0 22px -8px color-mix(in oklch, var(--color-primary) 90%, transparent);
+}
+
+.region-champ-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+  transition: transform 0.35s ease, filter 0.25s ease;
+  filter: brightness(0.86) saturate(1.05);
+}
+
+.region-champ-card:hover .region-champ-img,
+.region-champ-card.active .region-champ-img {
+  transform: scale(1.07);
+  filter: brightness(1) saturate(1.15);
+}
+
+.region-champ-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  background: linear-gradient(180deg, transparent 35%, rgba(0, 0, 0, 0.84) 100%);
+}
+
+.region-champ-name {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.kpi-label {
+.region-champ-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: "Chakra Petch", sans-serif;
   font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+[data-ui-version="v2"] .region-champ-card {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  border-radius: 0;
+}
+
+[data-ui-version="v2"] .region-champ-badge {
+  border-radius: 0;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+
+.theme-swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.theme-swatch {
+  width: 16px;
+  height: 16px;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.theme-swatch-sm {
+  width: 11px;
+  height: 11px;
+}
+
+.theme-card-compact {
+  padding: 9px 11px;
+  gap: 0;
+}
+
+/* ---------- Settings 3-Tab Sub-Navigation & Compact Layout Switch ---------- */
+.settings-subnav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: color-mix(in oklch, var(--color-base-100) 76%, transparent);
+  border: 1px solid var(--hud-line);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  backdrop-filter: blur(16px);
+}
+
+.settings-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: color-mix(in oklch, var(--color-base-content) 66%, transparent);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.settings-subtab:hover {
+  color: var(--color-base-content);
+  background: color-mix(in oklch, var(--color-primary) 12%, transparent);
+}
+
+.settings-subtab.active {
+  background: color-mix(in oklch, var(--color-primary) 24%, var(--color-base-200));
+  color: var(--color-primary);
+  box-shadow: inset 0 2px 0 var(--color-primary);
+}
+
+.settings-pane {
+  display: none;
+}
+
+.settings-pane.active {
+  display: block;
+}
+
+.ver-compact-btn {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px;
+  padding: 7px 12px !important;
+}
+
+.ver-compact-btn .ver-active-pill {
+  display: none;
+}
+
+.ver-compact-btn.active .ver-active-pill,
+[data-ui-version="v1"] .ver-compact-btn[data-ui-ver="v1"] .ver-active-pill,
+[data-ui-version="v2"] .ver-compact-btn[data-ui-ver="v2"] .ver-active-pill {
+  display: inline-flex;
+  opacity: 1;
+}
+
+.theme-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: color-mix(in oklch, var(--color-base-200) 88%, transparent);
+  border: 1px solid var(--hud-line-soft);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  color: color-mix(in oklch, var(--color-base-content) 80%, transparent);
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.theme-cycle-btn:hover {
+  border-color: var(--hex-cyan);
+  color: var(--hex-cyan);
+  background: color-mix(in oklch, var(--hex-cyan) 10%, var(--color-base-200));
+}
+
+/* ---------- One-Click Launch League of Legends CTA Button ---------- */
+.launch-game-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in oklch, var(--color-primary) 75%, white);
+  background: linear-gradient(
+    135deg,
+    var(--color-primary),
+    color-mix(in oklch, var(--color-primary) 72%, var(--color-secondary))
+  );
+  color: var(--color-primary-content);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: hsl(var(--bc) / 0.45);
-  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 18px -6px color-mix(in oklch, var(--color-primary) 85%, transparent);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease, background 0.2s ease, color 0.2s ease;
 }
 
-.kpi-value {
+.launch-game-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 22px -4px color-mix(in oklch, var(--color-primary) 95%, transparent);
+}
+
+.launch-game-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.launch-game-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.launch-game-btn.is-running {
+  background: color-mix(in oklch, var(--hex-emerald) 16%, color-mix(in oklch, var(--color-base-100) 80%, transparent));
+  border-color: color-mix(in oklch, var(--hex-emerald) 50%, transparent);
+  color: var(--hex-emerald);
+  box-shadow: 0 0 14px -6px color-mix(in oklch, var(--hex-emerald) 65%, transparent);
+}
+
+.launch-game-btn.is-running:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--hex-emerald) 24%, var(--color-base-100));
+  box-shadow: 0 0 18px -4px color-mix(in oklch, var(--hex-emerald) 85%, transparent);
+}
+
+/* ---------- Personal Today Stats Strip & W/L Pips ---------- */
+.self-stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 16px;
+}
+
+.self-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.self-metric-label {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-subtle);
+}
+
+.self-metric-val {
+  font-family: "Chakra Petch", "JetBrains Mono", sans-serif;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
-/* ---------- Sidebar — fixed 180px, aligned with header brand cell ---------- */
+.wl-pip {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+  cursor: default;
+}
+
+.wl-pip.win {
+  background: color-mix(in oklch, var(--hex-emerald) 24%, transparent);
+  color: var(--hex-emerald);
+  border: 1px solid color-mix(in oklch, var(--hex-emerald) 45%, transparent);
+}
+
+.wl-pip.loss {
+  background: color-mix(in oklch, var(--hex-crimson) 24%, transparent);
+  color: oklch(78% 0.2 18);
+  border: 1px solid color-mix(in oklch, var(--hex-crimson) 45%, transparent);
+}
+
+/* ---------- Rival Tag Chips ---------- */
+.rival-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  background: color-mix(in oklch, var(--color-base-content) 8%, transparent);
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.rival-tag-chip.tag-carry.selected {
+  background: color-mix(in oklch, var(--hex-emerald) 22%, transparent);
+  color: var(--hex-emerald);
+}
+
+.rival-tag-chip.tag-chill.selected {
+  background: color-mix(in oklch, var(--hex-cyan) 22%, transparent);
+  color: var(--hex-cyan);
+}
+
+.rival-tag-chip.tag-feed.selected,
+.rival-tag-chip.tag-dodge.selected {
+  background: color-mix(in oklch, var(--hex-crimson) 24%, transparent);
+  color: oklch(78% 0.2 18);
+}
+
+.rival-tag-chip.tag-toxic.selected {
+  background: color-mix(in oklch, var(--hex-gold) 24%, transparent);
+  color: var(--hex-gold);
+}
+
+.rival-tag-chip.tag-default.selected {
+  background: color-mix(in oklch, var(--hex-cyan) 18%, transparent);
+  color: var(--color-base-content);
+}
+
+html, body {
+  font-family: "Be Vietnam Pro", "Inter", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--color-base-100);
+  background-image:
+    radial-gradient(760px 360px at 14% -6%, color-mix(in oklch, var(--hex-cyan) 14%, transparent), transparent 65%),
+    radial-gradient(640px 340px at 92% -10%, color-mix(in oklch, var(--hex-gold) 10%, transparent), transparent 62%),
+    radial-gradient(500px 280px at 65% 110%, color-mix(in oklch, var(--hex-crimson) 8%, transparent), transparent 65%),
+    linear-gradient(color-mix(in oklch, var(--hex-cyan) 3.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--hex-cyan) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+  color: var(--color-base-content);
+}
+
+.font-display {
+  font-family: "Chakra Petch", "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+code, .font-mono {
+  font-family: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* ---------- Tab pages ---------- */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ---------- Tactical Command Rail (Sidebar) ---------- */
 .sidebar {
-  width: 180px;
+  width: 222px;
   flex: none;
-  background: hsl(var(--b2));
-  border-right: 1px solid hsl(var(--b3));
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--color-base-200) 88%, var(--color-base-100)),
+    color-mix(in oklch, var(--color-base-100) 96%, var(--hex-cyan) 2%)
+  );
+  border-right: 1px solid var(--hud-line);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  position: relative;
+}
+
+.sidebar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1px;
+  height: 160px;
+  background: linear-gradient(180deg, var(--hex-cyan), transparent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, color-mix(in oklch, var(--hex-gold) 35%, var(--color-base-200)), color-mix(in oklch, var(--hex-cyan) 30%, var(--color-base-200)));
+  position: relative;
+  flex: none;
+}
+
+.brand-mark-wrap {
+  padding: 2px;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+  background: linear-gradient(135deg, var(--hex-gold), var(--hex-cyan));
+  filter: drop-shadow(0 0 10px color-mix(in oklch, var(--hex-cyan) 40%, transparent));
 }
 
 #sidebar-nav {
   list-style: none;
   margin: 0;
-  padding: 8px 0;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-#sidebar-nav li {
-  list-style: none;
-}
+#sidebar-nav li { list-style: none; }
 
 #sidebar-nav .nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  color: hsl(var(--bc) / 0.7);
+  gap: 10px;
+  padding: 9px 12px;
+  color: color-mix(in oklch, var(--color-base-content) 65%, transparent);
   cursor: pointer;
-  border-left: 2px solid transparent;
   white-space: nowrap;
-  font-size: 12.5px;
-  transition: background 0.1s, color 0.1s;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border-left: 2px solid transparent;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
+#sidebar-nav .nav-item svg,
 #sidebar-nav .nav-item i {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex: none;
+  opacity: 0.72;
 }
 
 #sidebar-nav .nav-item:hover {
-  background: hsl(var(--b3));
-  color: hsl(var(--bc));
+  background: color-mix(in oklch, var(--hex-cyan) 8%, transparent);
+  color: var(--color-base-content);
 }
 
 #sidebar-nav .nav-item.menu-active {
-  background: hsl(var(--b3));
-  color: hsl(var(--p));
-  border-left-color: hsl(var(--p));
-  font-weight: 600;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--hex-cyan) 22%, transparent),
+    color-mix(in oklch, var(--hex-cyan) 4%, transparent)
+  );
+  border-left-color: var(--hex-cyan);
+  color: var(--color-base-content);
+  box-shadow: inset 12px 0 18px -12px color-mix(in oklch, var(--hex-cyan) 70%, transparent);
+}
+
+#sidebar-nav .nav-item.menu-active svg,
+#sidebar-nav .nav-item.menu-active i {
+  color: var(--hex-cyan);
+  opacity: 1;
 }
 
 .sidebar-footer {
-  padding: 6px 12px;
-  border-top: 1px solid hsl(var(--b3));
-  font-size: 9px;
-  color: hsl(var(--bc) / 0.35);
-  text-align: center;
-  letter-spacing: 0.04em;
+  padding: 10px 12px;
+  border-top: 1px solid var(--hud-line-soft);
 }
 
-/* ---------- Section header ---------- */
-.section-header {
+.dogtag-card {
+  position: relative;
+  padding: 9px 11px;
+  background: linear-gradient(135deg, color-mix(in oklch, var(--hex-gold) 9%, var(--color-base-100)), var(--color-base-100));
+  border: 1px solid var(--hud-line-gold);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+/* ---------- Broadcast Topbar ---------- */
+.topbar {
+  height: 58px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--color-base-200) 78%, transparent),
+    color-mix(in oklch, var(--color-base-100) 86%, transparent)
+  );
+  border-bottom: 1px solid var(--hud-line);
+  backdrop-filter: blur(12px);
+  position: relative;
+}
+
+.topbar::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 240px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--hex-cyan), var(--hex-gold), transparent);
+}
+
+.live-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: color-mix(in oklch, var(--color-base-200) 90%, transparent);
+  border: 1px solid var(--hud-line);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+/* ---------- Frameless Custom Window Chrome ---------- */
+.app-frame {
+  border: 1px solid var(--hud-line);
+}
+
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+.no-drag,
+.no-drag * {
+  -webkit-app-region: no-drag;
+}
+
+.win-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--hud-line-soft);
+}
+
+.win-btn {
+  width: 30px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: color-mix(in oklch, var(--color-base-content) 65%, transparent);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.win-btn:hover {
+  background: color-mix(in oklch, var(--hex-cyan) 16%, transparent);
+  border-color: color-mix(in oklch, var(--hex-cyan) 35%, transparent);
+  color: var(--hex-cyan);
+}
+
+.win-btn.win-btn-close:hover {
+  background: color-mix(in oklch, var(--hex-crimson) 24%, transparent);
+  border-color: color-mix(in oklch, var(--hex-crimson) 55%, transparent);
+  color: oklch(85% 0.16 20);
+}
+
+/* ---------- Chamfered Pro Gaming HUD Panels ---------- */
+.bento-card {
+  position: relative;
+  background: var(--hud-surface);
+  border: 1px solid var(--hud-line);
+  border-radius: 4px;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.bento-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 14px;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--hex-cyan) 65%, transparent), color-mix(in oklch, var(--hex-gold) 35%, transparent), transparent);
+  pointer-events: none;
+}
+
+.bento-card:hover {
+  border-color: color-mix(in oklch, var(--hex-cyan) 34%, transparent);
+}
+
+.bento-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
-  background: hsl(var(--b2));
-  border-bottom: 1px solid hsl(var(--b3));
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 600;
-  color: hsl(var(--bc) / 0.75);
-  min-height: 30px;
+  gap: 10px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--hud-line-soft);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--hex-cyan) 7%, var(--color-base-200)),
+    color-mix(in oklch, var(--color-base-200) 60%, transparent)
+  );
 }
 
-/* ---------- Dense table ---------- */
+.bento-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-base-content);
+}
+
+/* ---------- Unified Friend Radar Panel (Cohesive Twin Panel to Hero Card) ---------- */
+.radar-header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-live-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: color-mix(in oklch, var(--color-base-content) 26%, transparent);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.radar-live-dot.is-live {
+  background: var(--hex-emerald);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--hex-emerald) 75%, transparent);
+}
+
+.radar-body {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.radar-row {
+  display: contents;
+}
+
+.radar-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 18px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--hud-line-soft);
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.radar-row-secondary .radar-cell:last-child {
+  border-right: none;
+}
+
+.radar-cell:hover {
+  background: color-mix(in oklch, var(--color-primary) 7%, transparent);
+}
+
+.radar-cell.is-active {
+  background: color-mix(in oklch, var(--color-primary) 10%, transparent);
+  box-shadow: inset 0 2px 0 var(--color-primary);
+}
+
+.radar-cell-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
+  white-space: nowrap;
+}
+
+.radar-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.radar-dot.dot-emerald { background: var(--hex-emerald); }
+.radar-dot.dot-crimson { background: var(--hex-crimson); }
+.radar-dot.dot-gold { background: var(--hex-gold); }
+.radar-dot.dot-primary { background: var(--color-primary); }
+.radar-dot.dot-info { background: var(--color-info); }
+.radar-dot.dot-muted { background: color-mix(in oklch, var(--color-base-content) 42%, transparent); }
+
+.radar-cell-chevron {
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  color: var(--text-subtle);
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.radar-cell:hover .radar-cell-chevron {
+  transform: translateX(2px);
+  color: var(--color-primary);
+}
+
+.radar-cell-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.radar-value {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+}
+
+.radar-value.is-highlighted-gold {
+  color: var(--hex-gold);
+}
+
+.radar-denom {
+  font-family: "JetBrains Mono", "Chakra Petch", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklch, var(--color-base-content) 42%, transparent);
+  white-space: nowrap;
+}
+
+.radar-cell-sub {
+  font-size: 11px;
+  color: color-mix(in oklch, var(--color-base-content) 50%, transparent);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radar-ratio-band {
+  grid-column: 1 / -1;
+  order: 2;
+  padding: 9px 18px 11px;
+  border-top: 1px solid var(--hud-line-soft);
+  background: color-mix(in oklch, var(--color-base-100) 26%, transparent);
+}
+
+.radar-ratio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.radar-ratio-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: color-mix(in oklch, var(--color-base-content) 66%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.radar-legend-sep {
+  opacity: 0.35;
+}
+
+.radar-ratio-pct {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: color-mix(in oklch, var(--color-base-content) 46%, transparent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.radar-ratio-track {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 4px;
+  background: color-mix(in oklch, var(--color-base-content) 9%, transparent);
+  overflow: hidden;
+}
+
+.radar-ratio-seg {
+  height: 100%;
+  transition: width 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.radar-ratio-seg.seg-ingame {
+  background: color-mix(in oklch, var(--hex-crimson) 84%, var(--color-base-content));
+}
+
+.radar-ratio-seg.seg-idle {
+  background: color-mix(in oklch, var(--hex-emerald) 78%, var(--color-base-content));
+}
+
+@media (max-width: 940px) {
+  html:not([data-ui-version="v2"]) .radar-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html:not([data-ui-version="v2"]) .radar-row-primary .radar-cell {
+    border-bottom: 1px solid var(--hud-line-soft);
+  }
+  html:not([data-ui-version="v2"]) .radar-cell:nth-child(even) {
+    border-right: none;
+  }
+}
+
+/* ---------- Compact KPI Cards (used in Rivals tab) ---------- */
+.kpi-card {
+  position: relative;
+  background: var(--hud-surface);
+  border: 1px solid var(--hud-line);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  padding: 13px 15px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.kpi-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 12px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--kpi-accent, var(--hex-cyan)), transparent 80%);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.kpi-card.accent-emerald { --kpi-accent: var(--hex-emerald); }
+.kpi-card.accent-crimson { --kpi-accent: var(--hex-crimson); }
+.kpi-card.accent-gold { --kpi-accent: var(--hex-gold); }
+.kpi-card.accent-cyan { --kpi-accent: var(--hex-cyan); }
+
+.kpi-card:hover {
+  border-color: color-mix(in oklch, var(--kpi-accent, var(--hex-cyan)) 48%, transparent);
+}
+
+.kpi-card-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: color-mix(in oklch, var(--color-base-content) 68%, transparent);
+}
+
+.kpi-icon {
+  width: 26px;
+  height: 26px;
+  clip-path: polygon(25% 5%, 75% 5%, 98% 50%, 75% 95%, 25% 95%, 2% 50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in oklch, var(--color-base-content) 8%, transparent);
+  color: var(--text-muted);
+}
+
+.kpi-icon.tone-success {
+  background: color-mix(in oklch, var(--hex-emerald) 16%, transparent);
+  color: var(--hex-emerald);
+}
+
+.kpi-icon.tone-warning {
+  background: color-mix(in oklch, var(--hex-gold) 16%, transparent);
+  color: var(--hex-gold);
+}
+
+.kpi-icon.tone-error {
+  background: color-mix(in oklch, var(--hex-crimson) 16%, transparent);
+  color: var(--hex-crimson);
+}
+
+.kpi-icon.tone-primary {
+  background: color-mix(in oklch, var(--hex-cyan) 16%, transparent);
+  color: var(--hex-cyan);
+}
+
+.kpi-value {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.kpi-sub {
+  font-size: 11px;
+  color: var(--text-subtle);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Data Table & Champion Portraits ---------- */
 .dense-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   table-layout: auto;
 }
 
-/* Tier-list table — column widths via class on both th + td */
-.dense-table.tier-table .tier-col-tier { width: 56px; }
+.dense-table.tier-table .tier-col-tier { width: 72px; }
 .dense-table.tier-table .tier-col-name { width: auto; }
 .dense-table.tier-table .tier-col-num {
-  width: 90px;
+  width: 124px;
   padding-right: 16px;
-  font-variant-numeric: tabular-nums;
 }
 
 .dense-table thead th {
   position: sticky;
   top: 0;
-  background: hsl(var(--b2));
-  font-size: 9px;
+  background: color-mix(in oklch, var(--color-base-200) 96%, var(--color-base-100));
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10.5px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 600;
-  color: hsl(var(--bc) / 0.45);
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: color-mix(in oklch, var(--hex-cyan) 72%, var(--color-base-content));
   text-align: left;
-  padding: 6px 10px;
-  border-bottom: 1px solid hsl(var(--b3));
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--hud-line);
   white-space: nowrap;
   z-index: 1;
 }
 
 .dense-table tbody td {
-  padding: 5px 10px;
-  border-bottom: 1px solid hsl(var(--b3) / 0.5);
+  padding: 9px 12px;
+  border-bottom: 1px solid color-mix(in oklch, var(--color-base-content) 6%, transparent);
   white-space: nowrap;
   vertical-align: middle;
 }
 
+.dense-table tbody tr:last-child td { border-bottom: none; }
+
 .dense-table tbody tr {
-  transition: background 0.08s;
+  transition: background-color 0.12s ease;
 }
 
 .dense-table tbody tr:hover {
-  background: hsl(var(--b3) / 0.5);
+  background: color-mix(in oklch, var(--hex-cyan) 6%, transparent);
 }
 
 .dense-table tbody tr.watched {
-  background: hsl(var(--wa) / 0.05);
+  background: linear-gradient(90deg, color-mix(in oklch, var(--hex-gold) 10%, transparent), transparent 65%);
+  box-shadow: inset 2px 0 0 var(--hex-gold);
 }
 
 .dense-table tbody tr.watched:hover {
-  background: hsl(var(--wa) / 0.1);
+  background: linear-gradient(90deg, color-mix(in oklch, var(--hex-gold) 15%, transparent), color-mix(in oklch, var(--hex-cyan) 4%, transparent));
 }
 
-/* Matches table — clickable rows + expandable detail rows */
-.dense-table tbody tr.match-row {
-  cursor: pointer;
+/* Dashboard fixed-fit table — guaranteed ZERO horizontal scroll */
+.dense-table.dash-friends-table {
+  table-layout: fixed;
+  width: 100%;
 }
 
-.dense-table tbody tr.match-detail-row.hidden {
-  display: none;
+.dense-table.dash-friends-table thead th,
+.dense-table.dash-friends-table tbody td {
+  padding: 9px 8px;
 }
 
-.match-detail-cell {
-  background: hsl(var(--b2) / 0.5);
-  padding: 8px 14px !important;
+.dense-table.dash-friends-table thead th:first-child,
+.dense-table.dash-friends-table tbody td:first-child {
+  padding-left: 14px;
 }
 
-.match-detail-grid {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 2fr;
-  gap: 8px 16px;
-  font-size: 11px;
+.dense-table.dash-friends-table thead th:last-child,
+.dense-table.dash-friends-table tbody td:last-child {
+  padding-right: 14px;
 }
 
-.match-detail-grid > div {
-  white-space: nowrap;
+.dense-table.dash-friends-table th:nth-child(1),
+.dense-table.dash-friends-table td:nth-child(1) { width: 35%; }
+.dense-table.dash-friends-table th:nth-child(2),
+.dense-table.dash-friends-table td:nth-child(2) { width: 32%; }
+.dense-table.dash-friends-table th:nth-child(3),
+.dense-table.dash-friends-table td:nth-child(3) { width: 20%; }
+.dense-table.dash-friends-table th:nth-child(4),
+.dense-table.dash-friends-table td:nth-child(4) { width: 13%; }
+
+.dense-table.dash-friends-table thead th {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Friends table — make whole row feel clickable */
-.friends-table tbody tr.friend-row {
+.dense-table.dash-friends-table tbody td {
+  white-space: normal;
+  overflow: hidden;
+}
+
+.dense-table.dash-friends-table .state-pill {
+  padding: 3px 7px;
+  font-size: 10.5px;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* Hexagonal summoner avatar */
+.avatar-chip {
+  width: 28px;
+  height: 28px;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  background: linear-gradient(135deg, color-mix(in oklch, var(--hex-cyan) 20%, var(--color-base-300)), var(--color-base-200));
+  color: color-mix(in oklch, var(--color-base-content) 88%, transparent);
+  flex: none;
+}
+
+.avatar-chip.watched {
+  background: linear-gradient(135deg, color-mix(in oklch, var(--hex-gold) 42%, var(--color-base-200)), color-mix(in oklch, var(--hex-gold) 18%, var(--color-base-100)));
+  color: var(--hex-gold);
+}
+
+/* Champion portrait with Hextech gold/cyan frame */
+.champ-portrait {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid color-mix(in oklch, var(--hex-gold) 55%, transparent);
+  box-shadow: 0 0 10px -3px color-mix(in oklch, var(--hex-gold) 45%, transparent);
+  background: var(--color-base-300);
+  flex: none;
+}
+
+.champ-portrait.lg {
+  width: 36px;
+  height: 36px;
+  border-color: var(--hex-gold);
+}
+
+.champ-portrait.sm {
+  width: 22px;
+  height: 22px;
+}
+
+.watch-star-btn {
+  background: transparent;
+  border: none;
+  padding: 2px;
   cursor: pointer;
+  color: var(--text-subtle);
+  font-size: 14px;
+  line-height: 1;
+  transition: color 0.12s ease, transform 0.12s ease;
 }
 
-.friends-table tbody tr.friend-row:hover {
-  background: hsl(var(--wa) / 0.08);
+.watch-star-btn:hover,
+.watch-star-btn.active {
+  color: var(--hex-gold);
+  text-shadow: 0 0 8px color-mix(in oklch, var(--hex-gold) 70%, transparent);
 }
 
-.friends-table tbody tr.friend-row.watched:hover {
-  background: hsl(var(--wa) / 0.15);
+.watch-star-btn:hover { transform: scale(1.18); }
+
+/* Angular esports status pills */
+.state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
 }
 
-.dense-table tbody tr.win td:first-child {
-  border-left: 2px solid hsl(var(--su));
+.state-pill.online {
+  background: color-mix(in oklch, var(--hex-emerald) 16%, transparent);
+  color: var(--hex-emerald);
 }
 
-.dense-table tbody tr.loss td:first-child {
-  border-left: 2px solid hsl(var(--er));
+.state-pill.away {
+  background: color-mix(in oklch, var(--hex-gold) 16%, transparent);
+  color: var(--hex-gold);
 }
 
-.dense-table tbody td.muted {
-  color: hsl(var(--bc) / 0.5);
+.state-pill.ingame {
+  background: color-mix(in oklch, var(--hex-crimson) 20%, transparent);
+  color: oklch(76% 0.2 18);
 }
 
-/* Status dot inline */
+.state-pill.offline {
+  background: color-mix(in oklch, var(--color-base-content) 7%, transparent);
+  color: var(--text-subtle);
+}
+
 .status-dot {
   display: inline-block;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  margin-right: 6px;
+  border-radius: 999px;
+  flex: none;
 }
 
-.status-dot.online { background: hsl(var(--su)); }
-.status-dot.away { background: hsl(var(--wa)); }
-.status-dot.ingame { background: hsl(var(--er)); box-shadow: 0 0 6px hsl(var(--er) / 0.6); }
-.status-dot.offline { background: hsl(var(--bc) / 0.3); }
+.status-dot.online { background: var(--hex-emerald); box-shadow: 0 0 8px var(--hex-emerald); }
+.status-dot.away { background: var(--hex-gold); }
+.status-dot.ingame { background: var(--hex-crimson); box-shadow: 0 0 8px var(--hex-crimson); }
+.status-dot.offline { background: color-mix(in oklch, var(--color-base-content) 28%, transparent); }
 
-/* Tier badge cells */
-.tier-cell {
-  display: inline-block;
-  min-width: 26px;
-  padding: 2px 6px;
-  font-size: 10px;
+/* Friends & Matches rows */
+.friends-table tbody tr.friend-row,
+.dense-table tbody tr.match-row { cursor: pointer; }
+
+.dense-table tbody tr.match-detail-row.hidden { display: none; }
+
+.dense-table tbody tr.win td:first-child { box-shadow: inset 3px 0 0 var(--hex-emerald); }
+.dense-table tbody tr.loss td:first-child { box-shadow: inset 3px 0 0 var(--hex-crimson); }
+
+.result-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  padding: 3px 9px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11px;
   font-weight: 700;
-  text-align: center;
-  border-radius: 3px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
-.tier-cell.tier-S { background: hsl(var(--su) / 0.15); color: hsl(var(--su)); }
-.tier-cell.tier-A { background: hsl(var(--wa) / 0.15); color: hsl(var(--wa)); }
-.tier-cell.tier-B { background: hsl(var(--in) / 0.15); color: hsl(var(--in)); }
-.tier-cell.tier-C { background: hsl(var(--bc) / 0.1); color: hsl(var(--bc) / 0.7); }
-.tier-cell.tier-D { background: hsl(var(--er) / 0.15); color: hsl(var(--er)); }
+.result-pill.win {
+  background: color-mix(in oklch, var(--hex-emerald) 18%, transparent);
+  color: var(--hex-emerald);
+}
 
-/* ---------- Activity feed (compact list) ---------- */
-#event-log li {
+.result-pill.loss {
+  background: color-mix(in oklch, var(--hex-crimson) 18%, transparent);
+  color: oklch(76% 0.2 18);
+}
+
+/* ---------- Esports Match History (Unified Feed & Item Icons) ---------- */
+.match-header {
+  min-height: 54px;
+  flex-wrap: wrap;
+}
+
+.match-picker-group {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 12px;
-  border-bottom: 1px solid hsl(var(--b3) / 0.4);
-  font-size: 11.5px;
-  line-height: 1.4;
+  gap: 8px;
+  min-width: 0;
 }
 
-#event-log li:hover {
-  background: hsl(var(--b3) / 0.4);
+.match-select {
+  min-width: 240px;
+  max-width: 320px;
+  height: 30px;
+  padding: 0 28px 0 11px;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-base-content);
+  background-color: color-mix(in oklch, var(--color-base-100) 74%, transparent);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 26%, rgba(255, 255, 255, 0.1));
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-#event-log .ts {
-  color: hsl(var(--bc) / 0.4);
+.match-select:hover,
+.match-select:focus {
+  border-color: color-mix(in oklch, var(--color-primary) 65%, transparent);
+  background-color: color-mix(in oklch, var(--color-base-100) 92%, transparent);
+}
+
+.match-select option,
+.match-select optgroup {
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+}
+
+.match-summary-strip {
+  display: grid;
+  grid-template-columns: 1.25fr 1.25fr 0.85fr 1.25fr;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: color-mix(in oklch, var(--color-base-100) 36%, transparent);
+}
+
+.match-sum-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 18px;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  min-width: 0;
+}
+
+.match-sum-cell:last-child {
+  border-right: none;
+}
+
+.match-sum-wr {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.match-wr-ring {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-wr-ring-val {
+  position: absolute;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+}
+
+.match-sum-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.match-sum-label {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
   font-size: 10px;
-  flex: none;
-  width: 38px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: color-mix(in oklch, var(--color-base-content) 48%, transparent);
+  white-space: nowrap;
 }
 
-#event-log .ev-icon {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  opacity: 0.7;
+.match-sum-val {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+  white-space: nowrap;
 }
 
-#event-log .text {
-  flex: 1;
+.match-sum-kda-ratio {
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 3px;
+}
+
+.match-feed {
+  display: flex;
+  flex-direction: column;
+}
+
+.match-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 52px 24px;
+  text-align: center;
+}
+
+.match-empty-title {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
+}
+
+.match-empty-sub {
+  font-size: 12px;
+  color: var(--text-subtle);
+  max-width: 420px;
+}
+
+.match-card {
+  position: relative;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background-color 0.14s ease;
+}
+
+.match-card:last-child {
+  border-bottom: none;
+}
+
+.match-card.is-win {
+  box-shadow: inset 3px 0 0 var(--hex-emerald);
+  background: linear-gradient(90deg, color-mix(in oklch, var(--hex-emerald) 6%, transparent), transparent 22%);
+}
+
+.match-card.is-loss {
+  box-shadow: inset 3px 0 0 var(--hex-crimson);
+  background: linear-gradient(90deg, color-mix(in oklch, var(--hex-crimson) 6%, transparent), transparent 22%);
+}
+
+.match-card-main {
+  display: grid;
+  grid-template-columns: 122px minmax(150px, 1.15fr) 128px 116px auto 20px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px 12px 20px;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.match-card-main:hover {
+  background: color-mix(in oklch, var(--color-primary) 5%, transparent);
+}
+
+.match-col-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.match-result-head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.match-outcome {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.match-outcome.is-win { color: var(--hex-emerald); }
+.match-outcome.is-loss { color: oklch(72% 0.2 18); }
+
+.match-dur {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  color: color-mix(in oklch, var(--color-base-content) 48%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.match-queue {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: color-mix(in oklch, var(--color-base-content) 76%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* ---------- Notifications list ---------- */
-#noti-list li.noti-item {
+.match-when {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  color: color-mix(in oklch, var(--color-base-content) 42%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.match-col-champ {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.match-champ-avatar {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--color-base-100) 80%, transparent);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 26%, rgba(255, 255, 255, 0.1));
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+
+.match-champ-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
-  padding: 8px 14px;
+}
+
+.match-champ-name {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-base-content);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match-champ-sub {
+  font-size: 11px;
+  color: color-mix(in oklch, var(--color-base-content) 48%, transparent);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.match-col-kda {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.match-kda-nums {
+  font-family: "Chakra Petch", "JetBrains Mono", sans-serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+  letter-spacing: 0.01em;
+}
+
+.match-kda-nums .sep {
+  opacity: 0.3;
+  margin: 0 2px;
+  font-weight: 500;
+}
+
+.match-kda-nums .deaths {
+  color: oklch(74% 0.16 18);
+}
+
+.match-kda-ratio {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-col-dmg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.match-dmg-val {
+  font-family: "Chakra Petch", "JetBrains Mono", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+  line-height: 1;
+}
+
+.match-dmg-track {
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.match-dmg-fill {
+  height: 100%;
+  background: color-mix(in oklch, var(--color-primary) 82%, white 10%);
+}
+
+.match-dmg-sub {
+  font-size: 10.5px;
+  color: color-mix(in oklch, var(--color-base-content) 44%, transparent);
+}
+
+.match-col-items {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: flex-end;
+}
+
+.match-items-row {
+  display: grid;
+  grid-template-columns: repeat(6, 28px);
+  gap: 4px;
+}
+
+.match-item-slot {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--color-base-100) 82%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+}
+
+.match-item-slot.is-empty {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+.match-item-slot.is-fallback {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: color-mix(in oklch, var(--color-base-content) 65%, transparent);
+}
+
+.match-item-slot.is-trinket {
+  width: 24px;
+  height: 24px;
+  border-color: color-mix(in oklch, var(--hex-gold) 30%, rgba(255, 255, 255, 0.08));
+}
+
+.match-item-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.match-col-toggle {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.match-chevron {
+  width: 13px;
+  height: 13px;
+  color: color-mix(in oklch, var(--color-base-content) 38%, transparent);
+  transition: transform 0.18s ease, color 0.14s ease;
+}
+
+.match-card-main:hover .match-chevron {
+  color: var(--color-primary);
+}
+
+.match-card.expanded .match-chevron {
+  transform: rotate(180deg);
+  color: var(--color-primary);
+}
+
+.match-card-drawer {
+  display: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: color-mix(in oklch, var(--color-base-100) 56%, transparent);
+}
+
+.match-card.expanded .match-card-drawer {
+  display: block;
+}
+
+.match-drawer-inner {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 16px 24px;
+  padding: 13px 20px 14px;
+  align-items: center;
+}
+
+.match-drawer-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.match-stat-bar-row {
+  display: grid;
+  grid-template-columns: 98px 1fr 56px;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.match-stat-bar-lbl {
+  color: color-mix(in oklch, var(--color-base-content) 54%, transparent);
+}
+
+.match-stat-bar-track {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.match-stat-bar-fill {
+  height: 100%;
+}
+
+.match-stat-bar-fill.tone-primary { background: var(--color-primary); }
+.match-stat-bar-fill.tone-crimson { background: var(--hex-crimson); }
+.match-stat-bar-fill.tone-emerald { background: var(--hex-emerald); }
+
+.match-stat-bar-num {
+  text-align: right;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
+}
+
+.match-drawer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.match-drawer-items-list {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.match-drawer-k {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: color-mix(in oklch, var(--color-base-content) 46%, transparent);
+  padding-top: 3px;
+  flex: none;
+}
+
+.match-detail-chip {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  color: color-mix(in oklch, var(--color-base-content) 80%, transparent);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.match-detail-chip.is-trinket {
+  border-color: color-mix(in oklch, var(--hex-gold) 30%, rgba(255, 255, 255, 0.08));
+  color: color-mix(in oklch, var(--hex-gold) 85%, white);
+}
+
+.match-drawer-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: color-mix(in oklch, var(--color-base-content) 52%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.match-drawer-facts b {
+  color: color-mix(in oklch, var(--color-base-content) 86%, transparent);
+  font-weight: 600;
+}
+
+.match-drawer-facts code {
+  font-size: 10px;
+  color: color-mix(in oklch, var(--color-base-content) 44%, transparent);
+}
+
+@media (max-width: 960px) {
+  .match-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .match-card-main {
+    grid-template-columns: 106px minmax(130px, 1fr) 114px 96px 20px;
+  }
+  .match-col-items {
+    display: none;
+  }
+  .match-drawer-inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Pro Metallic Tier Badges */
+.tier-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 8px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.tier-cell.tier-S {
+  background: linear-gradient(135deg, color-mix(in oklch, var(--hex-gold) 32%, transparent), color-mix(in oklch, var(--hex-gold) 14%, transparent));
+  color: var(--hex-gold);
+  box-shadow: 0 0 12px -4px color-mix(in oklch, var(--hex-gold) 65%, transparent);
+}
+
+.tier-cell.tier-A {
+  background: color-mix(in oklch, var(--hex-emerald) 20%, transparent);
+  color: var(--hex-emerald);
+}
+
+.tier-cell.tier-B {
+  background: color-mix(in oklch, var(--hex-cyan) 18%, transparent);
+  color: var(--hex-cyan);
+}
+
+.tier-cell.tier-C {
+  background: color-mix(in oklch, var(--color-base-content) 10%, transparent);
+  color: color-mix(in oklch, var(--color-base-content) 75%, transparent);
+}
+
+.tier-cell.tier-D {
+  background: color-mix(in oklch, var(--hex-crimson) 18%, transparent);
+  color: oklch(76% 0.2 18);
+}
+
+.wr-bar-track {
+  width: 56px;
+  height: 5px;
+  background: color-mix(in oklch, var(--color-base-content) 10%, transparent);
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%);
+}
+
+.wr-bar-fill {
+  display: block;
+  height: 100%;
+}
+
+/* Filter chips & Esports Segmented Tabs */
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: color-mix(in oklch, var(--color-base-200) 80%, transparent);
+  border: 1px solid var(--hud-line-soft);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
   cursor: pointer;
-  border-left: 2px solid transparent;
-  background: hsl(var(--b1));
-  transition: background 0.08s;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.filter-chip:hover {
+  background: color-mix(in oklch, var(--hex-cyan) 10%, var(--color-base-200));
+  border-color: var(--hud-line);
+}
+
+.tier-pill-btn {
+  padding: 3px 8px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+.tier-pill-btn:hover {
+  background: color-mix(in oklch, var(--hex-cyan) 10%, transparent);
+  color: var(--color-base-content);
+}
+
+.tier-pill-btn.active {
+  background: color-mix(in oklch, var(--hex-cyan) 22%, transparent);
+  color: var(--hex-cyan);
+  box-shadow: inset 0 -2px 0 var(--hex-cyan);
+}
+
+/* ---------- Combat-Ticker Live Activity Feed ---------- */
+#event-log {
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#event-log li.ev-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--color-base-100) 78%, transparent), color-mix(in oklch, var(--color-base-200) 45%, transparent));
+  border: 1px solid var(--hud-line-soft);
+  border-left: 3px solid var(--hud-line);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  font-size: 12px;
+  line-height: 1.35;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+#event-log li.ev-item.tone-game { border-left-color: var(--hex-crimson); }
+#event-log li.ev-item.tone-online { border-left-color: var(--hex-emerald); }
+#event-log li.ev-item.tone-away { border-left-color: var(--hex-gold); }
+#event-log li.ev-item.tone-win { border-left-color: var(--hex-emerald); }
+#event-log li.ev-item.tone-loss { border-left-color: var(--hex-crimson); }
+#event-log li.ev-item.tone-offline { border-left-color: var(--text-subtle); }
+
+#event-log li.ev-item:hover {
+  background: color-mix(in oklch, var(--hex-cyan) 7%, var(--color-base-200));
+  border-color: var(--hud-line);
+}
+
+#event-log .ev-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  margin-top: 5px;
+  flex: none;
+}
+
+#event-log .ev-dot.online { background: var(--hex-emerald); box-shadow: 0 0 8px var(--hex-emerald); }
+#event-log .ev-dot.away { background: var(--hex-gold); }
+#event-log .ev-dot.game { background: var(--hex-crimson); box-shadow: 0 0 8px var(--hex-crimson); }
+#event-log .ev-dot.offline { background: var(--text-subtle); }
+#event-log .ev-dot.win { background: var(--hex-emerald); }
+#event-log .ev-dot.loss { background: var(--hex-crimson); }
+
+#event-log .ev-body { flex: 1; min-width: 0; }
+
+#event-log .ev-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#event-log .ev-name {
+  font-weight: 600;
+  color: var(--color-base-content);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#event-log .ts {
+  color: color-mix(in oklch, var(--hex-cyan) 70%, var(--color-base-content));
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  flex: none;
+}
+
+#event-log .ev-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------- Notifications (Unified Hextech Timeline) ---------- */
+.noti-header {
+  min-height: 54px;
+  flex-wrap: wrap;
+}
+
+.noti-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.noti-search-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  width: 190px;
+  padding: 0 10px;
+  background: color-mix(in oklch, var(--color-base-100) 70%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+  transition: border-color 0.14s ease;
+}
+
+.noti-search-box:focus-within {
+  border-color: color-mix(in oklch, var(--color-primary) 55%, transparent);
+}
+
+.noti-search-box input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 11.5px;
+  color: var(--color-base-content);
+}
+
+.noti-search-box input::placeholder {
+  color: color-mix(in oklch, var(--color-base-content) 38%, transparent);
+}
+
+.noti-filter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: color-mix(in oklch, var(--color-base-100) 34%, transparent);
+}
+
+.noti-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: color-mix(in oklch, var(--color-base-content) 58%, transparent);
+  background: transparent;
+  border: 1px solid transparent;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.noti-seg-btn:hover {
+  color: var(--color-base-content);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.noti-seg-btn.active {
+  color: var(--color-base-content);
+  background: color-mix(in oklch, var(--color-primary) 18%, transparent);
+  border-color: color-mix(in oklch, var(--color-primary) 42%, transparent);
+}
+
+.noti-seg-count {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: color-mix(in oklch, var(--color-base-content) 48%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.noti-seg-btn.active .noti-seg-count {
+  color: var(--color-primary);
+}
+
+.noti-seg-count.is-zero {
+  opacity: 0.4;
+}
+
+#noti-list.noti-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.noti-day-divider {
+  padding: 7px 18px;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: color-mix(in oklch, var(--color-base-content) 44%, transparent);
+  background: rgba(0, 0, 0, 0.18);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+#noti-list li.noti-item {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background-color 0.14s ease;
+}
+
+#noti-list li.noti-item:last-child {
+  border-bottom: none;
+}
+
+#noti-list li.noti-item.is-expandable {
+  cursor: pointer;
 }
 
 #noti-list li.noti-item:hover {
-  background: hsl(var(--b2) / 0.7);
+  background: color-mix(in oklch, var(--color-primary) 4.5%, transparent);
 }
 
-#noti-list li.noti-item.kind-online { border-left-color: hsl(var(--su)); }
-#noti-list li.noti-item.kind-offline { border-left-color: hsl(var(--bc) / 0.3); }
-#noti-list li.noti-item.kind-in-game { border-left-color: hsl(var(--p)); }
-#noti-list li.noti-item.kind-post-game { border-left-color: hsl(var(--in)); }
-#noti-list li.noti-item.kind-champ-select { border-left-color: hsl(var(--wa)); }
-#noti-list li.noti-item.kind-augment { border-left-color: #c084fc; }
-#noti-list li.noti-item.kind-system { border-left-color: hsl(var(--bc) / 0.4); }
+.noti-item-main {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 18px;
+}
 
-.noti-row {
+.noti-kind-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+}
+
+.noti-kind-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.noti-kind-icon.tone-primary {
+  background: color-mix(in oklch, var(--color-primary) 16%, transparent);
+  color: var(--color-primary);
+}
+.noti-kind-icon.tone-gold {
+  background: color-mix(in oklch, var(--hex-gold) 16%, transparent);
+  color: var(--hex-gold);
+}
+.noti-kind-icon.tone-info {
+  background: color-mix(in oklch, var(--color-info) 16%, transparent);
+  color: var(--color-info);
+}
+.noti-kind-icon.tone-emerald {
+  background: color-mix(in oklch, var(--hex-emerald) 16%, transparent);
+  color: var(--hex-emerald);
+}
+.noti-kind-icon.tone-muted {
+  background: rgba(255, 255, 255, 0.07);
+  color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
+}
+
+.noti-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.noti-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.noti-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-base-content);
+  line-height: 1.3;
+}
+
+.noti-kind-tag {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: color-mix(in oklch, var(--color-base-content) 54%, transparent);
+}
+
+.noti-kind-tag.tone-primary { color: color-mix(in oklch, var(--color-primary) 88%, white); border-color: color-mix(in oklch, var(--color-primary) 26%, transparent); }
+.noti-kind-tag.tone-gold { color: color-mix(in oklch, var(--hex-gold) 88%, white); border-color: color-mix(in oklch, var(--hex-gold) 26%, transparent); }
+.noti-kind-tag.tone-info { color: color-mix(in oklch, var(--color-info) 88%, white); border-color: color-mix(in oklch, var(--color-info) 26%, transparent); }
+.noti-kind-tag.tone-emerald { color: color-mix(in oklch, var(--hex-emerald) 88%, white); border-color: color-mix(in oklch, var(--hex-emerald) 26%, transparent); }
+
+.noti-summary {
+  color: color-mix(in oklch, var(--color-base-content) 56%, transparent);
+  font-size: 12px;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.noti-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.noti-ts {
+  font-size: 11px;
+  color: color-mix(in oklch, var(--color-base-content) 46%, transparent);
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.noti-chevron {
+  width: 12px;
+  height: 12px;
+  color: color-mix(in oklch, var(--color-base-content) 38%, transparent);
+  transition: transform 0.16s ease, color 0.14s ease;
+}
+
+#noti-list li.noti-item.is-expandable:hover .noti-chevron {
+  color: var(--color-primary);
+}
+
+#noti-list li.noti-item.expanded .noti-chevron {
+  transform: rotate(180deg);
+  color: var(--color-primary);
+}
+
+.noti-drawer {
+  display: none;
+  padding: 0 18px 13px 61px;
+}
+
+#noti-list li.noti-item.expanded .noti-drawer {
+  display: block;
+}
+
+.noti-drawer-inner {
+  padding: 10px 14px;
+  background: color-mix(in oklch, var(--color-base-100) 64%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 2px solid color-mix(in oklch, var(--color-primary) 45%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.noti-kv-row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.noti-kv-key {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: color-mix(in oklch, var(--color-base-content) 48%, transparent);
+}
+
+.noti-kv-val {
+  color: color-mix(in oklch, var(--color-base-content) 84%, transparent);
+}
+
+.noti-kv-plain {
+  font-size: 11.5px;
+  color: color-mix(in oklch, var(--color-base-content) 76%, transparent);
+  line-height: 1.45;
+}
+
+.noti-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.noti-empty-icon {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+  background: color-mix(in oklch, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+
+.noti-empty-title {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
+}
+
+.noti-empty-sub {
+  font-size: 12px;
+  color: var(--text-subtle);
+  max-width: 420px;
+}
+
+/* ---------- Settings rows ---------- */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  background: color-mix(in oklch, var(--color-base-100) 58%, transparent);
+  border: 1px solid var(--hud-line-soft);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  transition: border-color 0.12s ease;
+}
+
+.setting-row:hover { border-color: var(--hud-line); }
+
+/* ---------- Live ARAM Broadcast Side Pill & Banner ---------- */
+.team-side-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.team-side-pill.blue {
+  background: linear-gradient(90deg, color-mix(in oklch, oklch(66% 0.2 240) 28%, transparent), color-mix(in oklch, var(--hex-cyan) 16%, transparent));
+  border: 1px solid color-mix(in oklch, oklch(70% 0.2 240) 55%, transparent);
+  color: oklch(84% 0.14 225);
+  box-shadow: 0 0 22px -6px oklch(68% 0.2 240);
+}
+
+.team-side-pill.red {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--hex-crimson) 28%, transparent), color-mix(in oklch, var(--hex-crimson) 12%, transparent));
+  border: 1px solid color-mix(in oklch, var(--hex-crimson) 55%, transparent);
+  color: oklch(82% 0.16 20);
+  box-shadow: 0 0 22px -6px var(--hex-crimson);
+}
+
+.team-side-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.team-side-pill.blue .team-side-dot { background: oklch(75% 0.19 235); box-shadow: 0 0 10px oklch(75% 0.19 235); }
+.team-side-pill.red .team-side-dot { background: var(--hex-crimson); box-shadow: 0 0 10px var(--hex-crimson); }
+
+.team-side-banner {
+  position: relative;
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+
+.team-side-banner.blue {
+  background: linear-gradient(105deg, color-mix(in oklch, oklch(60% 0.21 242) 26%, var(--color-base-200)), color-mix(in oklch, var(--color-base-200) 95%, var(--color-base-100)));
+  border: 1px solid color-mix(in oklch, oklch(72% 0.19 238) 50%, transparent);
+  box-shadow: inset 4px 0 0 oklch(74% 0.19 235), 0 0 24px -12px oklch(68% 0.2 240);
+}
+
+.team-side-banner.red {
+  background: linear-gradient(105deg, color-mix(in oklch, var(--hex-crimson) 26%, var(--color-base-200)), color-mix(in oklch, var(--color-base-200) 95%, var(--color-base-100)));
+  border: 1px solid color-mix(in oklch, var(--hex-crimson) 50%, transparent);
+  box-shadow: inset 4px 0 0 var(--hex-crimson), 0 0 24px -12px var(--hex-crimson);
+}
+
+.team-side-emblem {
+  width: 44px;
+  height: 44px;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  flex: none;
+}
+
+.team-side-banner.blue .team-side-emblem {
+  background: color-mix(in oklch, oklch(68% 0.2 240) 30%, var(--color-base-100));
+  color: oklch(86% 0.14 230);
+}
+
+.team-side-banner.red .team-side-emblem {
+  background: color-mix(in oklch, var(--hex-crimson) 30%, var(--color-base-100));
+  color: oklch(86% 0.16 20);
+}
+
+.bench-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  background: color-mix(in oklch, var(--color-base-100) 76%, transparent);
+  border: 1px solid var(--hud-line);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+
+.avatar-chip {
+  overflow: hidden;
+  padding: 0;
+}
+
+.avatar-chip-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ---------- Live Match 5v5 Scout (Blue vs Red Esports Broadcast) ---------- */
+.scout-team-card.team-blue {
+  border-color: color-mix(in oklch, oklch(68% 0.2 242) 38%, transparent);
+}
+.scout-team-card.team-blue::before {
+  background: linear-gradient(90deg, oklch(68% 0.2 242), transparent);
+}
+.scout-team-card.team-red {
+  border-color: color-mix(in oklch, var(--hex-crimson) 40%, transparent);
+}
+.scout-team-card.team-red::before {
+  background: linear-gradient(90deg, var(--hex-crimson), transparent);
+}
+
+.scout-team-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--hud-line-soft);
+}
+
+.scout-team-card.team-blue .scout-team-header {
+  background: linear-gradient(90deg, color-mix(in oklch, oklch(68% 0.2 242) 18%, transparent), transparent);
+}
+.scout-team-card.team-red .scout-team-header {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--hex-crimson) 18%, transparent), transparent);
+}
+
+.scout-team-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.scout-team-card.team-blue .scout-team-dot {
+  background: oklch(72% 0.2 242);
+  box-shadow: 0 0 8px oklch(72% 0.2 242);
+}
+.scout-team-card.team-red .scout-team-dot {
+  background: var(--hex-crimson);
+  box-shadow: 0 0 8px var(--hex-crimson);
+}
+
+.scout-team-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: color-mix(in oklch, var(--color-base-100) 55%, transparent);
+  border-bottom: 1px solid var(--hud-line-soft);
+}
+
+.scout-team-meta b {
+  color: var(--color-base-content);
+  font-family: "JetBrains Mono", monospace;
+}
+
+.scout-player-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  transition: background-color 0.12s ease;
+}
+
+.scout-player-row:hover {
+  background: color-mix(in oklch, var(--hex-cyan) 6%, transparent);
+}
+
+.scout-player-row.is-me {
+  background: color-mix(in oklch, var(--hex-gold) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--hex-gold);
+}
+
+.scout-player-row.is-rival {
+  box-shadow: inset 3px 0 0 var(--hex-crimson);
+}
+
+.scout-champ-wrap {
+  position: relative;
+  width: 40px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.scout-champ-img {
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border: 1px solid var(--hud-line);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+}
+
+.scout-champ-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-base-300);
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.scout-premade-chip {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+}
+
+.scout-premade-chip.grp-0 {
+  background: color-mix(in oklch, var(--hex-gold) 26%, var(--color-base-200));
+  color: var(--hex-gold);
+  border: 1px solid color-mix(in oklch, var(--hex-gold) 55%, transparent);
+}
+.scout-premade-chip.grp-1 {
+  background: color-mix(in oklch, oklch(72% 0.21 310) 24%, var(--color-base-200));
+  color: oklch(84% 0.18 310);
+  border: 1px solid color-mix(in oklch, oklch(72% 0.21 310) 55%, transparent);
+}
+.scout-premade-chip.grp-2 {
+  background: color-mix(in oklch, oklch(75% 0.17 195) 24%, var(--color-base-200));
+  color: oklch(84% 0.15 195);
+  border: 1px solid color-mix(in oklch, oklch(75% 0.17 195) 55%, transparent);
+}
+
+.scout-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+
+.scout-badge.kind-me {
+  background: color-mix(in oklch, var(--hex-gold) 25%, transparent);
+  color: var(--hex-gold);
+  border: 1px solid color-mix(in oklch, var(--hex-gold) 55%, transparent);
+}
+.scout-badge.kind-friend {
+  background: color-mix(in oklch, var(--hex-emerald) 20%, transparent);
+  color: var(--hex-emerald);
+  border: 1px solid color-mix(in oklch, var(--hex-emerald) 48%, transparent);
+}
+.scout-badge.kind-rival {
+  background: color-mix(in oklch, var(--hex-crimson) 22%, transparent);
+  color: oklch(82% 0.18 20);
+  border: 1px solid color-mix(in oklch, var(--hex-crimson) 52%, transparent);
+}
+.scout-badge.kind-hot {
+  background: color-mix(in oklch, oklch(74% 0.19 48) 22%, transparent);
+  color: oklch(84% 0.16 55);
+  border: 1px solid color-mix(in oklch, oklch(74% 0.19 48) 50%, transparent);
+}
+.scout-badge.kind-tilt {
+  background: color-mix(in oklch, oklch(74% 0.16 225) 20%, transparent);
+  color: oklch(84% 0.14 220);
+  border: 1px solid color-mix(in oklch, oklch(74% 0.16 225) 48%, transparent);
+}
+.scout-badge.kind-carry {
+  background: color-mix(in oklch, var(--hex-crimson) 20%, transparent);
+  color: oklch(82% 0.18 18);
+  border: 1px solid color-mix(in oklch, var(--hex-crimson) 45%, transparent);
+}
+.scout-badge.kind-otp {
+  background: color-mix(in oklch, var(--hex-gold) 18%, transparent);
+  color: var(--hex-gold);
+  border: 1px solid color-mix(in oklch, var(--hex-gold) 45%, transparent);
+}
+
+.scout-rival-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scout-live-kda {
+  font-size: 10px;
+  padding: 0 5px;
+  background: color-mix(in oklch, var(--color-base-300) 80%, transparent);
+  color: var(--text-muted);
+  border: 1px solid var(--hud-line-soft);
+}
+
+.scout-stats-col {
+  min-width: 108px;
+}
+
+/* ---------- Unified Esports HUD Feedback Banners ---------- */
+.hud-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px;
+  font-size: 12px;
+  line-height: 1.4;
+  border: 1px solid var(--hud-line);
+  border-left: 3px solid var(--hex-cyan);
+  background: color-mix(in oklch, var(--hex-cyan) 9%, var(--color-base-100));
+  color: var(--color-base-content);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+.hud-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hud-banner-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: var(--hex-cyan);
+}
+
+.hud-banner.tone-ok {
+  border-color: color-mix(in oklch, var(--hex-emerald) 35%, transparent);
+  border-left-color: var(--hex-emerald);
+  background: color-mix(in oklch, var(--hex-emerald) 10%, var(--color-base-100));
+}
+.hud-banner.tone-ok .hud-banner-dot {
+  background: var(--hex-emerald);
+  box-shadow: 0 0 8px var(--hex-emerald);
+}
+
+.hud-banner.tone-warn {
+  border-color: color-mix(in oklch, var(--hex-gold) 38%, transparent);
+  border-left-color: var(--hex-gold);
+  background: color-mix(in oklch, var(--hex-gold) 10%, var(--color-base-100));
+}
+.hud-banner.tone-warn .hud-banner-dot {
+  background: var(--hex-gold);
+  box-shadow: 0 0 8px var(--hex-gold);
+}
+
+.hud-banner.tone-err {
+  border-color: color-mix(in oklch, var(--hex-crimson) 42%, transparent);
+  border-left-color: var(--hex-crimson);
+  background: color-mix(in oklch, var(--hex-crimson) 12%, var(--color-base-100));
+}
+.hud-banner.tone-err .hud-banner-dot {
+  background: var(--hex-crimson);
+  box-shadow: 0 0 8px var(--hex-crimson);
+}
+
+/* ---------- Full Deceive (Appear Offline) HUD ---------- */
+.deceive-topbar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  transition: filter 0.14s ease, transform 0.12s ease;
+}
+
+.deceive-topbar-pill:hover {
+  filter: brightness(1.14);
+}
+
+.deceive-topbar-pill.offline {
+  background: color-mix(in oklch, var(--hex-gold) 20%, var(--color-base-200));
+  border: 1px solid color-mix(in oklch, var(--hex-gold) 65%, transparent);
+  color: var(--hex-gold);
+}
+
+.deceive-topbar-pill.mobile {
+  background: color-mix(in oklch, var(--hex-cyan) 20%, var(--color-base-200));
+  border: 1px solid color-mix(in oklch, var(--hex-cyan) 65%, transparent);
+  color: var(--hex-cyan);
+}
+
+.deceive-topbar-pill.chat {
+  background: color-mix(in oklch, var(--hex-emerald) 18%, var(--color-base-200));
+  border: 1px solid color-mix(in oklch, var(--hex-emerald) 60%, transparent);
+  color: var(--hex-emerald);
+}
+
+/* ---------- Deceive (Focused Stealth Command Console) ---------- */
+.deceive-hero-header {
+  min-height: 54px;
+  flex-wrap: wrap;
+}
+
+.deceive-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: color-mix(in oklch, var(--color-base-content) 65%, transparent);
+}
+
+.deceive-status-pill.is-active {
+  background: color-mix(in oklch, var(--hex-emerald) 16%, transparent);
+  border-color: color-mix(in oklch, var(--hex-emerald) 42%, transparent);
+  color: var(--hex-emerald);
+}
+
+.deceive-status-pill.is-online {
+  background: color-mix(in oklch, var(--color-info) 16%, transparent);
+  border-color: color-mix(in oklch, var(--color-info) 42%, transparent);
+  color: var(--color-info);
+}
+
+.deceive-status-pill.is-waiting {
+  background: color-mix(in oklch, var(--hex-gold) 16%, transparent);
+  border-color: color-mix(in oklch, var(--hex-gold) 42%, transparent);
+  color: var(--hex-gold);
+}
+
+.deceive-hero-body {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.deceive-headline {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--color-base-content);
+  line-height: 1.25;
+}
+
+.deceive-subline {
+  margin-top: 3px;
+  font-size: 12px;
+  color: color-mix(in oklch, var(--color-base-content) 56%, transparent);
+  line-height: 1.45;
+}
+
+.deceive-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  background: color-mix(in oklch, var(--hex-gold) 7%, color-mix(in oklch, var(--color-base-100) 76%, transparent));
+  border: 1px solid color-mix(in oklch, var(--hex-gold) 24%, rgba(255, 255, 255, 0.06));
+  border-left: 2px solid var(--hex-gold);
+}
+
+.deceive-notice-text {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: color-mix(in oklch, var(--color-base-content) 80%, transparent);
+}
+
+.deceive-notice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--hex-gold);
+  background: color-mix(in oklch, var(--hex-gold) 14%, transparent);
+  border: 1px solid color-mix(in oklch, var(--hex-gold) 44%, transparent);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  cursor: pointer;
+  flex: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.deceive-notice-btn:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--hex-gold) 24%, transparent);
+  border-color: var(--hex-gold);
+}
+
+.deceive-workspace {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.deceive-workspace .bento-header {
+  min-height: 50px;
+}
+
+.deceive-mode-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.deceive-mode-row {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.deceive-mode-row:last-child {
+  border-bottom: none;
+}
+
+.deceive-mode-row:hover {
+  background: color-mix(in oklch, var(--color-primary) 5.5%, transparent);
+}
+
+.deceive-mode-row.active {
+  background: color-mix(in oklch, var(--color-primary) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+.deceive-mode-row.active[data-deceive-mode="offline"] {
+  background: color-mix(in oklch, var(--hex-gold) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--hex-gold);
+}
+
+.deceive-mode-row.active[data-deceive-mode="chat"] {
+  background: color-mix(in oklch, var(--hex-emerald) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--hex-emerald);
+}
+
+.deceive-mode-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.deceive-mode-name {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-base-content);
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
 
-.noti-title {
-  font-weight: 600;
-  font-size: 12px;
-  flex: 1;
-}
-
-.noti-ts {
-  font-size: 10px;
-  color: hsl(var(--bc) / 0.4);
-  font-variant-numeric: tabular-nums;
-}
-
-.noti-summary {
-  color: hsl(var(--bc) / 0.65);
-  font-size: 11px;
-  margin-top: 2px;
-}
-
-.noti-lines {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed hsl(var(--b3));
-  font-family: "Consolas", "Fira Code", ui-monospace, monospace;
+.deceive-mode-en {
+  font-family: "JetBrains Mono", monospace;
   font-size: 10.5px;
-  white-space: pre-wrap;
-  color: hsl(var(--bc) / 0.8);
-  display: none;
-  line-height: 1.5;
+  font-weight: 500;
+  color: color-mix(in oklch, var(--color-base-content) 42%, transparent);
 }
 
-#noti-list li.noti-item.expanded .noti-lines {
-  display: block;
+.deceive-mode-desc {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: color-mix(in oklch, var(--color-base-content) 54%, transparent);
+  line-height: 1.4;
 }
 
-/* ---------- Settings row ---------- */
-.setting-row {
+.deceive-mode-check {
+  opacity: 0;
+  flex: none;
+  padding: 2px 8px;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  background: color-mix(in oklch, var(--color-primary) 16%, transparent);
+  color: var(--color-primary);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 42%, transparent);
+  transition: opacity 0.14s ease;
+}
+
+.deceive-mode-row.active .deceive-mode-check {
+  opacity: 1;
+}
+
+.deceive-mode-row.active[data-deceive-mode="offline"] .deceive-mode-check {
+  background: color-mix(in oklch, var(--hex-gold) 18%, transparent);
+  color: var(--hex-gold);
+  border-color: color-mix(in oklch, var(--hex-gold) 45%, transparent);
+}
+
+.deceive-mode-row.active[data-deceive-mode="chat"] .deceive-mode-check {
+  background: color-mix(in oklch, var(--hex-emerald) 18%, transparent);
+  color: var(--hex-emerald);
+  border-color: color-mix(in oklch, var(--hex-emerald) 45%, transparent);
+}
+
+.deceive-mode-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+}
+
+.deceive-mode-icon.tone-offline {
+  background: color-mix(in oklch, var(--hex-gold) 16%, transparent);
+  color: var(--hex-gold);
+}
+
+.deceive-mode-icon.tone-mobile {
+  background: color-mix(in oklch, var(--color-primary) 16%, transparent);
+  color: var(--color-primary);
+}
+
+.deceive-mode-icon.tone-chat {
+  background: color-mix(in oklch, var(--hex-emerald) 16%, transparent);
+  color: var(--hex-emerald);
+}
+
+.deceive-status-body {
+  flex: 1;
+  padding: 16px 18px;
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: 12px;
-  padding: 6px 0;
 }
 
-/* ---------- Scrollbar ---------- */
+.deceive-status-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.deceive-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.deceive-preset-chip {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  color: color-mix(in oklch, var(--color-base-content) 72%, transparent);
+  background: color-mix(in oklch, var(--color-base-100) 62%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.deceive-preset-chip:hover {
+  color: var(--color-base-content);
+  border-color: color-mix(in oklch, var(--color-primary) 48%, transparent);
+  background: color-mix(in oklch, var(--color-primary) 12%, transparent);
+}
+
+.deceive-tech-details {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: color-mix(in oklch, var(--color-base-100) 38%, transparent);
+}
+
+.deceive-tech-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 18px;
+  cursor: pointer;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
+  transition: color 0.14s ease;
+}
+
+.deceive-tech-summary::-webkit-details-marker {
+  display: none;
+}
+
+.deceive-tech-summary:hover {
+  color: var(--color-base-content);
+}
+
+.deceive-tech-chip {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: color-mix(in oklch, var(--color-base-content) 48%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.deceive-tech-chevron {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  opacity: 0.55;
+  transition: transform 0.16s ease;
+}
+
+.deceive-tech-details[open] .deceive-tech-chevron {
+  transform: rotate(180deg);
+}
+
+.deceive-tech-rows {
+  padding: 0 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 10px;
+}
+
+.deceive-tech-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+}
+
+.deceive-tech-row > span:first-child {
+  color: color-mix(in oklch, var(--color-base-content) 46%, transparent);
+  flex: none;
+}
+
+.deceive-tech-row > span:last-child {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  color: color-mix(in oklch, var(--color-base-content) 76%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 940px) {
+  .deceive-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Telemetry Console Footer ---------- */
+.app-footer {
+  background: color-mix(in oklch, var(--color-base-200) 80%, var(--color-base-100));
+  border-top: 1px solid var(--hud-line);
+}
+
+/* ---------- Custom Hextech Scrollbars (override DaisyUI 5 scrollbar-color so Chromium enables ::-webkit-scrollbar) ---------- */
+:root,
+html,
+body,
+* {
+  scrollbar-color: auto !important;
+  scrollbar-width: auto !important;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
+::-webkit-scrollbar-track {
+  background: color-mix(in oklch, var(--color-base-100) 42%, transparent);
+  border-left: 1px solid color-mix(in oklch, var(--color-primary) 10%, rgba(255, 255, 255, 0.04));
+}
+
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--b3));
-  border-radius: 4px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--color-primary) 46%, transparent),
+    color-mix(in oklch, var(--color-primary) 28%, transparent)
+  );
+  border: 1px solid color-mix(in oklch, var(--color-base-100) 80%, transparent);
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:horizontal {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--color-primary) 46%, transparent),
+    color-mix(in oklch, var(--color-primary) 28%, transparent)
+  );
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--bc) / 0.25);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--color-primary) 82%, white 8%),
+    color-mix(in oklch, var(--color-primary) 58%, transparent)
+  );
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--color-primary);
+}
+
+/* Feather-slim transparent-track scrollbars inside nested cards, tables & lists */
+main *::-webkit-scrollbar,
+.modal-box *::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+main *::-webkit-scrollbar-track,
+.modal-box *::-webkit-scrollbar-track {
+  background: transparent;
+  border-left: none;
+}
+
+main *::-webkit-scrollbar-thumb,
+.modal-box *::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--color-primary) 30%, transparent);
+  border: none;
+}
+
+main *::-webkit-scrollbar-thumb:hover,
+.modal-box *::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--color-primary) 64%, transparent);
+}
+
+/* ============================================================
+   UI VERSION SWITCHER CONTROLS (V1 Tactical HUD vs V2 Apex)
+   ============================================================ */
+.ui-version-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  background: color-mix(in oklch, var(--color-base-100) 85%, transparent);
+  border: 1px solid var(--hud-line);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+
+.ui-ver-btn {
+  padding: 3px 9px;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ui-ver-btn:hover {
+  color: var(--color-base-content);
+}
+
+.ui-ver-btn.active,
+[data-ui-version="v1"] .ui-ver-btn[data-ui-ver="v1"],
+[data-ui-version="v2"] .ui-ver-btn[data-ui-ver="v2"] {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  box-shadow: 0 0 12px -3px color-mix(in oklch, var(--color-primary) 70%, transparent);
+}
+
+.ver-preview-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  text-align: left;
+  cursor: pointer;
+  background: color-mix(in oklch, var(--color-base-100) 76%, transparent);
+  border: 1px solid var(--hud-line-soft);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+
+.ver-preview-card:hover {
+  border-color: var(--hud-line);
+  transform: translateY(-1px);
+}
+
+.ver-preview-card .ver-active-pill {
+  opacity: 0;
+  padding: 2px 7px;
+  background: color-mix(in oklch, var(--color-primary) 22%, transparent);
+  color: var(--color-primary);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 50%, transparent);
+}
+
+.ver-preview-card.active,
+[data-ui-version="v1"] .ver-preview-card[data-ui-ver="v1"],
+[data-ui-version="v2"] .ver-preview-card[data-ui-ver="v2"] {
+  border-color: var(--color-primary);
+  background: color-mix(in oklch, var(--color-primary) 12%, var(--color-base-100));
+  box-shadow: inset 0 2px 0 var(--color-primary), 0 0 22px -12px var(--color-primary);
+}
+
+.ver-preview-card.active .ver-active-pill,
+[data-ui-version="v1"] .ver-preview-card[data-ui-ver="v1"] .ver-active-pill,
+[data-ui-version="v2"] .ver-preview-card[data-ui-ver="v2"] .ver-active-pill {
+  opacity: 1;
+}
+
+/* SVG circular Winrate Ring: hidden in V1, hero centerpiece in V2 */
+.v2-wr-ring {
+  display: none;
+}
+
+/* Live In-Game Champion Splash & Floating Status Pill on #self-today-card */
+.dash-self-card {
+  position: relative;
+}
+
+.dash-self-card.is-in-game {
+  border-color: color-mix(in oklch, var(--color-primary) 55%, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--color-primary) 50%, white),
+    0 16px 40px -22px rgba(0, 0, 0, 0.9),
+    0 0 38px -18px color-mix(in oklch, var(--color-primary) 72%, transparent);
+}
+
+/* V1 subtle right-side live champion splash bleed when in-game or picking champion */
+html:not([data-ui-version="v2"]) .dash-self-card.is-in-game,
+html:not([data-ui-version="v2"]) .dash-self-card.is-champ-select {
+  background-image:
+    linear-gradient(
+      100deg,
+      color-mix(in oklch, var(--color-base-200) 97%, transparent) 48%,
+      color-mix(in oklch, var(--color-base-100) 76%, transparent) 78%,
+      color-mix(in oklch, var(--color-base-100) 48%, transparent) 100%
+    ),
+    var(--hero-splash) !important;
+  background-size: cover !important;
+  background-position: right 22% !important;
+}
+
+.dash-self-card.is-champ-select {
+  border-color: color-mix(in oklch, var(--color-primary) 58%, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--color-primary) 55%, white),
+    0 18px 44px -22px rgba(0, 0, 0, 0.92),
+    0 0 38px -18px color-mix(in oklch, var(--color-primary) 70%, transparent);
+}
+
+.theme-cycle-btn.champ-dynamic-active {
+  border-color: color-mix(in oklch, var(--color-primary) 65%, transparent) !important;
+  box-shadow: 0 0 18px -6px color-mix(in oklch, var(--color-primary) 80%, transparent);
+}
+
+.self-live-ribbon {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-base-100) 80%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid color-mix(in oklch, var(--hex-emerald) 55%, rgba(255, 255, 255, 0.18));
+  box-shadow:
+    0 8px 24px -8px rgba(0, 0, 0, 0.9),
+    0 0 18px -6px color-mix(in oklch, var(--hex-emerald) 75%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.self-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--hex-emerald);
+  box-shadow: 0 0 10px var(--hex-emerald);
+  animation: selfLivePulse 1.6s ease-in-out infinite;
+  flex: none;
+}
+
+@keyframes selfLivePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.self-live-label {
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--hex-emerald);
+}
+
+.self-live-champ {
+  font-weight: 700;
+  color: var(--color-base-content);
+}
+
+.self-live-mode {
+  font-size: 10px;
+  font-weight: 600;
+  color: color-mix(in oklch, var(--color-base-content) 72%, transparent);
+}
+
+.self-live-sep {
+  color: color-mix(in oklch, var(--color-base-content) 35%, transparent);
+}
+
+/* ---------- Self Summoner Profile Bar inside #self-today-card ---------- */
+.self-profile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 2px;
+}
+
+[data-ui-version="v2"] .self-profile-bar {
+  padding: 14px 22px 2px;
+}
+
+.self-profile-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.self-profile-avatar-wrap {
+  position: relative;
+  flex: none;
+}
+
+.self-profile-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-base-content);
+  background: linear-gradient(135deg, color-mix(in oklch, var(--color-primary) 26%, var(--color-base-300)), var(--color-base-200));
+  border: 2px solid color-mix(in oklch, var(--color-primary) 60%, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.85);
+}
+
+.self-profile-avatar-wrap.tone-ingame .self-profile-avatar {
+  border-color: var(--hex-emerald);
+  box-shadow: 0 0 18px -4px color-mix(in oklch, var(--hex-emerald) 80%, transparent);
+}
+.self-profile-avatar-wrap.tone-online .self-profile-avatar {
+  border-color: var(--hex-emerald);
+}
+.self-profile-avatar-wrap.tone-champselect .self-profile-avatar {
+  border-color: var(--color-info);
+}
+.self-profile-avatar-wrap.tone-away .self-profile-avatar {
+  border-color: var(--hex-gold);
+}
+.self-profile-avatar-wrap.tone-deceive .self-profile-avatar {
+  border-color: color-mix(in oklch, var(--color-secondary) 80%, white);
+}
+.self-profile-avatar-wrap.tone-offline .self-profile-avatar {
+  border-color: color-mix(in oklch, var(--color-base-content) 26%, transparent);
+}
+
+.self-profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.self-profile-status-dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid var(--color-base-100);
+  background: color-mix(in oklch, var(--color-base-content) 38%, transparent);
+}
+
+.self-profile-status-dot.tone-ingame {
+  background: var(--hex-emerald);
+  box-shadow: 0 0 10px var(--hex-emerald);
+  animation: selfLivePulse 1.5s ease-in-out infinite;
+}
+.self-profile-status-dot.tone-online {
+  background: var(--hex-emerald);
+  box-shadow: 0 0 8px var(--hex-emerald);
+}
+.self-profile-status-dot.tone-champselect {
+  background: var(--color-info);
+  box-shadow: 0 0 8px var(--color-info);
+}
+.self-profile-status-dot.tone-away {
+  background: var(--hex-gold);
+}
+.self-profile-status-dot.tone-deceive {
+  background: var(--color-secondary);
+  box-shadow: 0 0 8px var(--color-secondary);
+}
+
+.self-profile-name {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--color-base-content);
+  line-height: 1.15;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+
+.self-profile-tag {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: color-mix(in oklch, var(--color-base-content) 58%, transparent);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+.self-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: color-mix(in oklch, var(--color-base-100) 70%, transparent);
+  color: color-mix(in oklch, var(--color-base-content) 75%, transparent);
+}
+
+.self-status-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: none;
+}
+
+.self-status-pill.tone-ingame {
+  background: color-mix(in oklch, var(--hex-emerald) 18%, color-mix(in oklch, var(--color-base-100) 78%, transparent));
+  border-color: color-mix(in oklch, var(--hex-emerald) 55%, transparent);
+  color: var(--hex-emerald);
+  box-shadow: 0 0 16px -6px color-mix(in oklch, var(--hex-emerald) 80%, transparent);
+}
+.self-status-pill.tone-ingame .self-status-pill-dot {
+  box-shadow: 0 0 8px var(--hex-emerald);
+  animation: selfLivePulse 1.5s ease-in-out infinite;
+}
+.self-status-pill.tone-online {
+  background: color-mix(in oklch, var(--hex-emerald) 14%, color-mix(in oklch, var(--color-base-100) 76%, transparent));
+  border-color: color-mix(in oklch, var(--hex-emerald) 40%, transparent);
+  color: var(--hex-emerald);
+}
+.self-status-pill.tone-champselect {
+  background: color-mix(in oklch, var(--color-info) 16%, color-mix(in oklch, var(--color-base-100) 76%, transparent));
+  border-color: color-mix(in oklch, var(--color-info) 45%, transparent);
+  color: var(--color-info);
+}
+.self-status-pill.tone-away {
+  background: color-mix(in oklch, var(--hex-gold) 15%, color-mix(in oklch, var(--color-base-100) 76%, transparent));
+  border-color: color-mix(in oklch, var(--hex-gold) 45%, transparent);
+  color: var(--hex-gold);
+}
+.self-status-pill.tone-deceive {
+  background: color-mix(in oklch, var(--color-secondary) 16%, color-mix(in oklch, var(--color-base-100) 76%, transparent));
+  border-color: color-mix(in oklch, var(--color-secondary) 48%, transparent);
+  color: color-mix(in oklch, var(--color-secondary) 82%, white);
+}
+.self-status-pill.tone-offline {
+  color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
+}
+
+.self-profile-msg {
+  font-size: 11px;
+  font-style: italic;
+  color: color-mix(in oklch, var(--color-base-content) 65%, transparent);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+/* ============================================================
+   VERSION 2 — "CINEMATIC RUNETERRA" (Next-Gen AAA Gaming Launcher)
+   Full-bleed Champion Splash Art backdrop mapped to all 12 Runeterra
+   regions, single translucent header, floating bottom glass dock
+   (PS5 / macOS style), glowing circular Winrate Gauge, and visual
+   Esports player cards instead of spreadsheet tables.
+   ============================================================ */
+html[data-ui-version="v2"] body {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--color-base-100) !important;
+  background-image: none !important;
+}
+
+/* Full-bleed Region Champion Splash Art layer */
+html[data-ui-version="v2"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image: var(--v2-splash);
+  background-size: cover;
+  background-position: center 16%;
+  background-repeat: no-repeat;
+  opacity: 0.36;
+  filter: saturate(1.18) contrast(1.06);
+  pointer-events: none;
+  transition: background-image 0.55s ease, opacity 0.4s ease;
+}
+
+/* Editorial atmospheric scrim + region ambient aurora */
+html[data-ui-version="v2"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(920px 460px at 14% -6%, color-mix(in oklch, var(--color-primary) 24%, transparent), transparent 62%),
+    radial-gradient(780px 440px at 88% 0%, color-mix(in oklch, var(--color-secondary) 22%, transparent), transparent 60%),
+    linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--color-base-100) 46%, transparent) 0%,
+      color-mix(in oklch, var(--color-base-100) 76%, transparent) 46%,
+      color-mix(in oklch, var(--color-base-100) 93%, transparent) 100%
+    );
+  pointer-events: none;
+}
+
+/* 1. Shell Transformation: Floating Slim Left Angular Hextech Dock + Floating Topbar */
+[data-ui-version="v2"] .app-shell {
+  flex-direction: row !important;
+  min-height: 0;
+  position: relative;
+}
+
+[data-ui-version="v2"] .app-main-col {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Floating Translucent Angular Hextech Topbar */
+[data-ui-version="v2"] .topbar {
+  position: relative;
+  height: 52px;
+  margin: 12px 16px 4px 12px;
+  padding: 0 12px 0 20px;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklch, var(--color-base-200) 64%, transparent),
+    color-mix(in oklch, var(--color-base-100) 76%, transparent)
+  );
+  backdrop-filter: blur(22px) saturate(1.35);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 24%, rgba(255, 255, 255, 0.1));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 28px -18px rgba(0, 0, 0, 0.72);
+}
+
+[data-ui-version="v2"] .topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 12px;
+  top: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--color-primary) 70%, transparent), color-mix(in oklch, var(--color-secondary) 45%, transparent), transparent);
+  pointer-events: none;
+}
+
+[data-ui-version="v2"] .topbar #page-title {
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+[data-ui-version="v2"] .topbar #page-title::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: var(--color-primary);
+  box-shadow: 0 0 12px var(--color-primary);
+  flex: none;
+}
+
+[data-ui-version="v2"] .topbar #page-subtitle {
+  display: none;
+}
+
+/* Floating Left Slim Tactical Hextech Rail (45° Chamfered Angular Glass) */
+[data-ui-version="v2"] .sidebar {
+  position: relative;
+  width: 82px !important;
+  flex: none;
+  margin: 12px 0 12px 14px;
+  display: flex;
+  flex-direction: column !important;
+  align-items: center;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  background: linear-gradient(
+    168deg,
+    color-mix(in oklch, var(--color-base-200) 70%, transparent),
+    color-mix(in oklch, var(--color-base-100) 82%, transparent)
+  );
+  backdrop-filter: blur(26px) saturate(1.45);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 30%, rgba(255, 255, 255, 0.1));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--color-primary) 42%, rgba(255, 255, 255, 0.14)),
+    0 20px 42px -22px rgba(0, 0, 0, 0.88);
+  overflow: hidden;
+}
+
+[data-ui-version="v2"] .sidebar::after,
+[data-ui-version="v2"] .sidebar-footer {
+  display: none !important;
+}
+
+[data-ui-version="v2"] .sidebar > div:first-child {
+  width: 100%;
+  height: 58px;
+  padding: 0;
+  justify-content: center;
+  border-bottom: 1px solid color-mix(in oklch, var(--color-primary) 18%, rgba(255, 255, 255, 0.07));
+}
+
+[data-ui-version="v2"] .sidebar > div:first-child > div:last-child {
+  display: none;
+}
+
+[data-ui-version="v2"] #sidebar-nav {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 10px 7px;
+  margin: 0;
+  overflow-y: auto;
+}
+
+[data-ui-version="v2"] #sidebar-nav::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+[data-ui-version="v2"] #sidebar-nav .nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-left: none;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  color: color-mix(in oklch, var(--color-base-content) 68%, transparent);
+  transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+[data-ui-version="v2"] #sidebar-nav .nav-item svg,
+[data-ui-version="v2"] #sidebar-nav .nav-item i {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+[data-ui-version="v2"] #sidebar-nav .nav-item .nav-label {
+  flex: none;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  text-align: center;
+  max-width: 66px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui-version="v2"] #sidebar-nav .nav-item .badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 8.5px;
+  padding: 0 4px;
+  height: 14px;
+  min-height: 14px;
+  border-radius: 0;
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+}
+
+[data-ui-version="v2"] #sidebar-nav .nav-item:hover {
+  transform: translateY(-1px);
+  color: var(--color-base-content);
+  background: color-mix(in oklch, var(--color-primary) 13%, transparent);
+}
+
+[data-ui-version="v2"] #sidebar-nav .nav-item.menu-active {
+  background: linear-gradient(
+    145deg,
+    color-mix(in oklch, var(--color-primary) 30%, var(--color-base-200)),
+    color-mix(in oklch, var(--color-primary) 12%, var(--color-base-100))
+  );
+  color: var(--color-base-content);
+  border-left: none;
+  box-shadow:
+    inset 2px 0 0 var(--color-primary),
+    inset 0 1px 0 color-mix(in oklch, var(--color-primary) 45%, transparent);
+}
+
+[data-ui-version="v2"] #sidebar-nav .nav-item.menu-active svg,
+[data-ui-version="v2"] #sidebar-nav .nav-item.menu-active i {
+  color: var(--color-primary);
+}
+
+/* Full-height spacious viewport alongside the floating left Hextech rail */
+[data-ui-version="v2"] #auth-banner {
+  margin: 10px 16px 0 12px;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  border: 1px solid color-mix(in oklch, var(--color-warning) 35%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+[data-ui-version="v2"] main {
+  scrollbar-gutter: stable;
+  padding: 12px 9px 22px 12px !important;
+}
+
+/* Keep Hero Card header crisp and never clipped beside the left rail */
+.dash-self-card .bento-header {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.dash-self-card .bento-title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.dash-self-card .bento-title > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.self-header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.self-hdr-icon-btn {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 !important;
+  flex-shrink: 0;
+}
+
+[data-ui-version="v2"] .dash-self-card .bento-header {
+  padding: 12px 18px 12px 16px;
+  gap: 8px;
+}
+
+[data-ui-version="v2"] .dash-self-card .bento-title {
+  white-space: nowrap;
+  font-size: 12.5px;
+  gap: 6px;
+}
+
+[data-ui-version="v2"] #self-range-group .tier-pill-btn {
+  padding: 3px 8px;
+  font-size: 10px;
+}
+
+/* Hide legacy status bar in V2 for razor-clean full-bleed gaming aesthetic */
+[data-ui-version="v2"] .app-footer {
+  display: none;
+}
+
+/* 2. Angular Hextech Obsidian Glass Surfaces (Sharp 45° Chamfered Edges like V1) */
+[data-ui-version="v2"] .bento-card,
+[data-ui-version="v2"] .kpi-card,
+[data-ui-version="v2"] .theme-card,
+[data-ui-version="v2"] .deceive-mode-card,
+[data-ui-version="v2"] .ver-preview-card,
+[data-ui-version="v2"] .hud-banner,
+[data-ui-version="v2"] .team-side-banner,
+[data-ui-version="v2"] .scout-team-card {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  background: linear-gradient(
+    158deg,
+    color-mix(in oklch, var(--color-base-200) 68%, transparent),
+    color-mix(in oklch, var(--color-base-100) 78%, transparent)
+  );
+  backdrop-filter: blur(22px) saturate(1.25);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 24%, rgba(255, 255, 255, 0.1));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 42px -24px rgba(0, 0, 0, 0.88);
+}
+
+[data-ui-version="v2"] .kpi-card,
+[data-ui-version="v2"] .theme-card,
+[data-ui-version="v2"] .deceive-mode-card,
+[data-ui-version="v2"] .ver-preview-card,
+[data-ui-version="v2"] .hud-banner {
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
+}
+
+[data-ui-version="v2"] .bento-card::before,
+[data-ui-version="v2"] .kpi-card::before {
+  height: 2px;
+  opacity: 0.85;
+  border-radius: 0;
+}
+
+[data-ui-version="v2"] .bento-header {
+  padding: 13px 18px;
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid color-mix(in oklch, var(--color-primary) 16%, rgba(255, 255, 255, 0.07));
+}
+
+[data-ui-version="v2"] .theme-card.active,
+[data-ui-version="v2"] .deceive-mode-card.active,
+[data-ui-version="v2"] .ver-preview-card.active,
+[data-ui-version="v2"] .ver-preview-card[data-ui-ver="v2"] {
+  border-color: color-mix(in oklch, var(--color-primary) 80%, transparent);
+  box-shadow:
+    inset 0 2px 0 var(--color-primary),
+    0 0 28px -12px color-mix(in oklch, var(--color-primary) 85%, transparent);
+}
+
+[data-ui-version="v2"] .hud-banner {
+  border-radius: 0;
+  border-left-width: 3px;
+}
+
+[data-ui-version="v2"] .hud-banner-dot {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  border-radius: 0;
+}
+
+/* Sharp slanted Esports pills, chips, portraits & buttons (matching V1 DNA) */
+[data-ui-version="v2"] .ui-version-switch,
+[data-ui-version="v2"] .launch-game-btn,
+[data-ui-version="v2"] .theme-cycle-btn,
+[data-ui-version="v2"] .live-status-chip,
+[data-ui-version="v2"] .team-side-pill,
+[data-ui-version="v2"] .deceive-topbar-pill,
+[data-ui-version="v2"] .state-pill,
+[data-ui-version="v2"] .result-pill,
+[data-ui-version="v2"] .rival-tag-chip,
+[data-ui-version="v2"] .filter-chip,
+[data-ui-version="v2"] .scout-badge,
+[data-ui-version="v2"] .scout-premade-chip,
+[data-ui-version="v2"] .scout-live-kda,
+[data-ui-version="v2"] .bench-chip,
+[data-ui-version="v2"] .self-status-pill {
+  border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+[data-ui-version="v2"] .theme-cycle-btn,
+[data-ui-version="v2"] .live-status-chip,
+[data-ui-version="v2"] .ui-version-switch {
+  background: color-mix(in oklch, var(--color-base-200) 62%, transparent);
+  border-color: color-mix(in oklch, var(--color-primary) 26%, rgba(255, 255, 255, 0.12));
+  backdrop-filter: blur(12px);
+}
+
+[data-ui-version="v2"] .ui-ver-btn {
+  border-radius: 0;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+
+[data-ui-version="v2"] #self-range-group,
+[data-ui-version="v2"] #dash-filter-group,
+[data-ui-version="v2"] #rival-filter-group,
+[data-ui-version="v2"] #match-queue-filter {
+  border-radius: 0;
+  padding: 2px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  background: color-mix(in oklch, var(--color-base-100) 68%, transparent);
+  border-color: color-mix(in oklch, var(--color-primary) 25%, rgba(255, 255, 255, 0.1));
+}
+
+[data-ui-version="v2"] .tier-pill-btn {
+  border-radius: 0;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  border-bottom: none !important;
+}
+
+[data-ui-version="v2"] .tier-pill-btn.active {
+  background: color-mix(in oklch, var(--color-primary) 26%, transparent);
+  color: var(--color-primary);
+}
+
+[data-ui-version="v2"] .champ-portrait,
+[data-ui-version="v2"] .scout-champ-img,
+[data-ui-version="v2"] .kpi-icon,
+[data-ui-version="v2"] .deceive-mode-icon {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+
+[data-ui-version="v2"] .theme-swatch {
+  border-radius: 0;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+}
+
+[data-ui-version="v2"] .avatar-chip {
+  border-radius: 0;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+  width: 34px;
+  height: 34px;
+  border: none;
+  filter: drop-shadow(0 0 6px color-mix(in oklch, var(--color-primary) 35%, transparent));
+}
+
+[data-ui-version="v2"] .avatar-chip.watched {
+  filter: drop-shadow(0 0 8px color-mix(in oklch, var(--hex-gold) 75%, transparent));
+}
+
+[data-ui-version="v2"] .self-profile-avatar {
+  border-radius: 0;
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+  border: none;
+}
+
+[data-ui-version="v2"] .self-profile-avatar-wrap {
+  filter: drop-shadow(0 0 8px color-mix(in oklch, var(--color-primary) 45%, transparent));
+}
+
+[data-ui-version="v2"] .self-profile-status-dot {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+[data-ui-version="v2"] .wl-pip {
+  border-radius: 0;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  width: 22px;
+  height: 22px;
+}
+
+[data-ui-version="v2"] .btn {
+  border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+[data-ui-version="v2"] .win-btn {
+  border-radius: 0;
+}
+
+[data-ui-version="v2"] .badge {
+  border-radius: 0;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+
+/* 3. Cinematic Hero Stage: Region Splash Spotlight + Unified Hextech Radar Panel */
+[data-ui-version="v2"] .dash-v2-hero {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+[data-ui-version="v2"] .dash-v2-hero > * {
+  margin: 0 !important;
+}
+
+[data-ui-version="v2"] .dash-v2-hero .bento-header {
+  min-height: 56px;
+}
+
+[data-ui-version="v2"] .dash-self-card {
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: color-mix(in oklch, var(--color-base-100) 94%, transparent) !important;
+  background-image:
+    linear-gradient(
+      96deg,
+      color-mix(in oklch, var(--color-base-100) 99%, transparent) 0%,
+      color-mix(in oklch, var(--color-base-100) 95%, transparent) 30%,
+      color-mix(in oklch, var(--color-base-100) 64%, transparent) 56%,
+      color-mix(in oklch, var(--color-base-100) 18%, transparent) 100%
+    ),
+    var(--hero-splash, var(--v2-splash)) !important;
+  background-size: 100% 100%, auto calc(100% - 56px) !important;
+  background-position: 0 0, right 56px !important;
+  background-repeat: no-repeat !important;
+  border: 1px solid color-mix(in oklch, var(--color-primary) 38%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 48px -22px rgba(0, 0, 0, 0.92),
+    0 0 42px -20px color-mix(in oklch, var(--color-primary) 60%, transparent);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+[data-ui-version="v2"] .dash-self-card.is-in-game {
+  border-color: color-mix(in oklch, var(--color-primary) 60%, rgba(255, 255, 255, 0.18));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--color-primary) 58%, white),
+    0 20px 48px -22px rgba(0, 0, 0, 0.94),
+    0 0 48px -18px color-mix(in oklch, var(--color-primary) 78%, transparent);
+}
+
+[data-ui-version="v2"] .dash-self-card .bento-header,
+[data-ui-version="v2"] .dash-radar-card .bento-header {
+  background: linear-gradient(180deg, color-mix(in oklch, var(--color-base-100) 56%, transparent), transparent);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-ui-version="v2"] .dash-self-card #self-stats-body {
+  flex: 1;
+  padding: 12px 22px 18px;
+  align-content: center;
+}
+
+[data-ui-version="v2"] .v1-only-inline {
+  display: none;
+}
+
+[data-ui-version="v2"] .v2-wr-ring {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--color-base-100) 64%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  filter: drop-shadow(0 0 14px color-mix(in oklch, var(--color-primary) 35%, transparent));
+}
+
+[data-ui-version="v2"] .v2-wr-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+[data-ui-version="v2"] .dash-self-card .self-metric-label {
+  color: color-mix(in oklch, var(--color-base-content) 72%, transparent);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.92);
+}
+
+[data-ui-version="v2"] .dash-self-card .self-metric-val {
+  font-size: 19px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92);
+}
+
+[data-ui-version="v2"] .dash-self-card .champ-portrait {
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid color-mix(in oklch, var(--color-primary) 55%, transparent);
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.8);
+}
+
+/* ============================================================
+   HERO CARD FLEXIBLE DESIGN STYLES (4 Switchable Modes)
+   spotlight | broadcast | dossier | minimal
+   ============================================================ */
+#btn-hero-style.is-open {
+  color: var(--color-primary);
+  background: color-mix(in oklch, var(--color-primary) 16%, transparent);
+}
+
+.hero-style-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 16px;
+  background: color-mix(in oklch, var(--color-base-100) 78%, transparent);
+  border-bottom: 1px solid color-mix(in oklch, var(--color-primary) 22%, rgba(255, 255, 255, 0.08));
+}
+
+.hero-style-bar-lbl {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: color-mix(in oklch, var(--color-base-content) 50%, transparent);
+  white-space: nowrap;
+}
+
+.hero-style-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.hero-style-pill {
+  padding: 4px 11px;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: color-mix(in oklch, var(--color-base-content) 64%, transparent);
+  background: color-mix(in oklch, var(--color-base-200) 58%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  cursor: pointer;
+  transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.hero-style-pill:hover {
+  color: var(--color-base-content);
+  border-color: color-mix(in oklch, var(--color-primary) 42%, transparent);
+  background: color-mix(in oklch, var(--color-primary) 10%, transparent);
+}
+
+.hero-style-pill.active {
+  color: var(--color-base-content);
+  background: color-mix(in oklch, var(--color-primary) 24%, transparent);
+  border-color: color-mix(in oklch, var(--color-primary) 65%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--color-primary) 75%, white);
+}
+
+.hero-style-close {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in oklch, var(--color-base-content) 45%, transparent);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  flex: none;
+}
+
+.hero-style-close:hover {
+  color: var(--color-base-content);
+}
+
+/* Shared Hero Typography & Micro Components */
+.hero-lbl {
+  display: block;
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: color-mix(in oklch, var(--color-base-content) 50%, transparent);
+  white-space: nowrap;
+}
+
+.hero-empty-inline {
+  padding: 20px;
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+}
+
+.self-profile-avatar-wrap.is-sm .self-profile-avatar {
+  width: 38px;
+  height: 38px;
+  font-size: 12px;
+}
+
+.self-status-pill.is-compact {
+  font-size: 9.5px;
+  padding: 2px 7px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-wl-track {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22px, 1fr));
+  gap: 4px;
+  max-width: 380px;
+}
+
+.hero-wl-seg {
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  cursor: default;
+}
+
+.hero-wl-seg.win {
+  background: color-mix(in oklch, var(--hex-emerald) 22%, transparent);
+  color: var(--hex-emerald);
+  border: 1px solid color-mix(in oklch, var(--hex-emerald) 40%, transparent);
+}
+
+.hero-wl-seg.loss {
+  background: color-mix(in oklch, var(--hex-crimson) 22%, transparent);
+  color: oklch(78% 0.18 18);
+  border: 1px solid color-mix(in oklch, var(--hex-crimson) 40%, transparent);
+}
+
+/* Override full-card splash & padding for structured layouts (Broadcast, Dossier, Minimal) */
+#self-today-card[data-hero-style="broadcast"],
+#self-today-card[data-hero-style="dossier"],
+#self-today-card[data-hero-style="minimal"] {
+  background-image: linear-gradient(
+    158deg,
+    color-mix(in oklch, var(--color-base-200) 70%, transparent),
+    color-mix(in oklch, var(--color-base-100) 84%, transparent)
+  ) !important;
+}
+
+#self-today-card[data-hero-style="broadcast"] #self-stats-body,
+#self-today-card[data-hero-style="dossier"] #self-stats-body,
+#self-today-card[data-hero-style="minimal"] #self-stats-body {
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  flex: 1 1 auto !important;
+  align-items: stretch !important;
+  align-content: stretch !important;
+  justify-content: stretch !important;
+  gap: 0 !important;
+  width: 100% !important;
+}
+
+/* --- STYLE 2: ESPORTS BROADCAST HUD (True 1.7:1 Native Splash Stage + Frosted Bottom Dock) --- */
+.hero-bc-wrap {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background-color: color-mix(in oklch, var(--color-base-100) 95%, transparent);
+}
+
+.hero-bc-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      95deg,
+      color-mix(in oklch, var(--color-base-100) 100%, transparent) 0%,
+      color-mix(in oklch, var(--color-base-100) 96%, transparent) 30%,
+      color-mix(in oklch, var(--color-base-100) 64%, transparent) 48%,
+      color-mix(in oklch, var(--color-base-100) 16%, transparent) 72%,
+      rgba(0, 0, 0, 0.05) 100%
+    ),
+    var(--hero-splash, var(--v2-splash));
+  background-size: 100% 100%, auto 100%;
+  background-position: 0 0, right top;
+  background-repeat: no-repeat;
+}
+
+.hero-bc-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 16px 20px 14px;
+  min-height: 146px;
+}
+
+.hero-bc-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 56%;
+  min-width: 0;
+}
+
+.hero-bc-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hero-bc-wr {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  background: color-mix(in oklch, var(--color-base-100) 78%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 30%, rgba(255, 255, 255, 0.1));
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.hero-bc-wr-num {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.hero-bc-wr-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hero-bc-wr-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-bc-wr-games {
+  font-size: 10.5px;
+  color: color-mix(in oklch, var(--color-base-content) 54%, transparent);
+}
+
+.hero-bc-dock {
+  position: relative;
+  z-index: 1;
+  background: color-mix(in oklch, var(--color-base-100) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.25);
+  border-top: 1px solid color-mix(in oklch, var(--color-primary) 28%, rgba(255, 255, 255, 0.08));
+}
+
+.hero-bc-metrics {
+  display: grid;
+  grid-template-columns: 1.2fr 0.9fr 1fr;
+}
+
+.hero-bc-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 16px;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+}
+
+.hero-bc-cell:last-child {
+  border-right: none;
+}
+
+.hero-bc-val {
+  font-family: "Chakra Petch", "JetBrains Mono", sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+}
+
+.hero-bc-sub {
+  font-size: 11px;
+  color: color-mix(in oklch, var(--color-base-content) 52%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-bc-champ {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 1px;
+  min-width: 0;
+}
+
+.hero-bc-champ-name {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-base-content);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-bc-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.24);
+}
+
+/* --- STYLE 3: TACTICAL DOSSIER (Official Riot Vertical Loading Card Art + Clean Matrix) --- */
+.hero-dos-wrap {
+  width: 100%;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 198px minmax(0, 1fr);
+}
+
+.hero-dos-poster {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 13px;
+  min-height: 230px;
+  background-color: color-mix(in oklch, var(--color-base-100) 92%, transparent);
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.04) 0%,
+      rgba(0, 0, 0, 0.12) 48%,
+      color-mix(in oklch, var(--color-base-100) 84%, transparent) 78%,
+      color-mix(in oklch, var(--color-base-100) 97%, transparent) 100%
+    ),
+    var(--hero-loading, var(--v2-loading));
+  background-size: 100% 100%, cover;
+  background-position: 0 0, center 12%;
+  background-repeat: no-repeat;
+  border-right: 1px solid color-mix(in oklch, var(--color-primary) 30%, rgba(255, 255, 255, 0.08));
+}
+
+.hero-dos-poster-id {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.hero-dos-name {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-base-content);
+  line-height: 1.15;
+}
+
+.hero-dos-matrix {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hero-dos-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.hero-dos-top .v2-wr-ring {
+  display: inline-flex !important;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--color-base-100) 68%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.hero-dos-top .v2-wr-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.hero-dos-record {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  margin-top: 2px;
+}
+
+.hero-dos-champ {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.hero-dos-champ-name {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-base-content);
+  line-height: 1.15;
+}
+
+.hero-dos-mid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+}
+
+.hero-dos-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 12px 18px;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+}
+
+.hero-dos-cell:last-child {
+  border-right: none;
+}
+
+.hero-dos-val {
+  font-family: "Chakra Petch", "JetBrains Mono", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+  line-height: 1.15;
+}
+
+.hero-dos-ratio {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hero-dos-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: color-mix(in oklch, var(--color-base-100) 40%, transparent);
+}
+
+/* --- STYLE 4: PRO MINIMALIST (Swiss / Linear Analytics) --- */
+#self-today-card[data-hero-style="minimal"] {
+  background-image:
+    radial-gradient(280px 160px at 96% 6%, color-mix(in oklch, var(--color-primary) 13%, transparent), transparent 72%),
+    linear-gradient(
+      158deg,
+      color-mix(in oklch, var(--color-base-200) 70%, transparent),
+      color-mix(in oklch, var(--color-base-100) 84%, transparent)
+    ) !important;
+}
+
+.hero-min-wrap {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-min-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.hero-min-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: color-mix(in oklch, var(--color-base-content) 56%, transparent);
+}
+
+.hero-min-status.tone-online .self-status-pill-dot,
+.hero-min-status.tone-ingame .self-status-pill-dot {
+  background: var(--hex-emerald);
+}
+
+.hero-min-status.tone-champselect .self-status-pill-dot {
+  background: var(--color-info);
+}
+
+.hero-min-status.tone-offline .self-status-pill-dot {
+  background: color-mix(in oklch, var(--color-base-content) 34%, transparent);
+}
+
+.hero-min-wr {
+  flex: none;
+  min-width: 118px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hero-min-wr-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.hero-min-wr-pct {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-min-wr-rec {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-min-wr-bar {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.hero-min-wr-bar .seg-win {
+  background: color-mix(in oklch, var(--hex-emerald) 85%, white 8%);
+}
+
+.hero-min-wr-bar .seg-loss {
+  background: color-mix(in oklch, var(--hex-crimson) 85%, white 8%);
+}
+
+.hero-min-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hero-min-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 14px 20px;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+}
+
+.hero-min-cell:last-child {
+  border-right: none;
+}
+
+.hero-min-big {
+  font-family: "Chakra Petch", "JetBrains Mono", sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+}
+
+.hero-min-champ {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  min-width: 0;
+}
+
+.hero-min-champ-name {
+  font-family: "Chakra Petch", "Be Vietnam Pro", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-base-content);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-min-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: color-mix(in oklch, var(--color-base-100) 40%, transparent);
+}
+
+@media (max-width: 780px) {
+  .hero-dos-wrap {
+    grid-template-columns: 1fr;
+  }
+  .hero-dos-poster {
+    min-height: 130px;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* Unified Twin Friend Radar Panel in V2 */
+[data-ui-version="v2"] .dash-radar-card {
+  order: 2;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in oklch, var(--color-primary) 26%, rgba(255, 255, 255, 0.1));
+}
+
+[data-ui-version="v2"] .dash-radar-card .radar-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui-version="v2"] .dash-radar-card .radar-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1;
+}
+
+[data-ui-version="v2"] .dash-radar-card .radar-cell {
+  padding: 14px 18px;
+  gap: 6px;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+[data-ui-version="v2"] .dash-radar-card .radar-cell:last-child {
+  border-right: none;
+}
+
+[data-ui-version="v2"] .dash-radar-card .radar-value {
+  font-size: 34px;
+}
+
+[data-ui-version="v2"] .dash-radar-card .radar-value-sm {
+  font-size: 27px;
+}
+
+[data-ui-version="v2"] .dash-radar-card .radar-ratio-band {
+  order: 0;
+  flex: none;
+  padding: 10px 18px 11px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: color-mix(in oklch, var(--color-base-100) 42%, transparent);
+}
+
+/* 4. Visual Esports Player Cards (Dissolves spreadsheet look on Dashboard Online Friends!) */
+[data-ui-version="v2"] .dense-table.dash-friends-table {
+  display: block;
+}
+
+[data-ui-version="v2"] .dense-table.dash-friends-table thead {
+  display: none;
+}
+
+[data-ui-version="v2"] .dense-table.dash-friends-table tbody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+[data-ui-version="v2"] .dense-table.dash-friends-table tbody tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.35fr) auto 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  background: color-mix(in oklch, var(--color-base-200) 56%, transparent);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 18%, rgba(255, 255, 255, 0.08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+[data-ui-version="v2"] .dense-table.dash-friends-table tbody tr:hover {
+  transform: translateY(-1px);
+  background: color-mix(in oklch, var(--color-primary) 10%, color-mix(in oklch, var(--color-base-200) 66%, transparent));
+  border-color: color-mix(in oklch, var(--color-primary) 36%, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.8);
+}
+
+[data-ui-version="v2"] .dense-table.dash-friends-table tbody tr.watched {
+  background: linear-gradient(
+    95deg,
+    color-mix(in oklch, var(--hex-gold) 16%, color-mix(in oklch, var(--color-base-200) 55%, transparent)),
+    color-mix(in oklch, var(--color-base-200) 48%, transparent) 72%
+  );
+  border-color: color-mix(in oklch, var(--hex-gold) 36%, rgba(255, 255, 255, 0.08));
+  box-shadow: inset 3px 0 0 var(--hex-gold), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+[data-ui-version="v2"] .dense-table.dash-friends-table tbody td {
+  display: block;
+  width: auto !important;
+  padding: 0 !important;
+  border-bottom: none !important;
+  overflow: hidden;
+}
+
+[data-ui-version="v2"] .dense-table.dash-friends-table tbody td:last-child {
+  text-align: right;
+}
+
+/* Empty-state row spanning full width inside card stack */
+[data-ui-version="v2"] .dense-table.dash-friends-table tbody tr:has(td[colspan]) {
+  display: block;
+  text-align: center;
+  background: transparent;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Floating Glass Live Activity Feed Cards */
+[data-ui-version="v2"] #event-log {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-ui-version="v2"] #event-log li.ev-item {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  padding: 10px 13px;
+  background: color-mix(in oklch, var(--color-base-200) 52%, transparent);
+  border: 1px solid color-mix(in oklch, var(--color-primary) 16%, rgba(255, 255, 255, 0.07));
+  border-left-width: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+[data-ui-version="v2"] #event-log li.ev-item:hover {
+  background: color-mix(in oklch, var(--color-primary) 9%, color-mix(in oklch, var(--color-base-200) 64%, transparent));
+  border-color: color-mix(in oklch, var(--color-primary) 32%, rgba(255, 255, 255, 0.1));
+}
+
+/* 5. Soi Trận 5v5 gets full side-by-side Blue vs Red Arena on 980px+ */
+@media (min-width: 980px) {
+  [data-ui-version="v2"] #scout-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+[data-ui-version="v2"] .scout-player-card {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  background: color-mix(in oklch, var(--color-base-200) 56%, transparent);
+  border-color: color-mix(in oklch, var(--color-primary) 18%, rgba(255, 255, 255, 0.08));
+}
+
+@media (max-width: 980px) {
+  [data-ui-version="v2"] .dash-v2-hero {
+    grid-template-columns: 1fr;
+  }
 }

@@ -2,18 +2,22 @@
 // to GitHub repo secrets. The tracker workflow consumes those tokens
 // instead of reauthing from a blocked datacenter IP.
 //
+// Cookies are read fresh from RiotGamesPrivateSettings.yaml each cycle, so
+// re-logging into Riot Client is enough — no .env edit needed. .env vars
+// are used only as a fallback if the YAML file is unavailable.
+//
 // Usage:
 //   node scripts/push-tokens.mjs               # one-shot: reauth + push, then exit
 //   node scripts/push-tokens.mjs --watch       # loop: refresh every 50min
 //
-// Required env (read from .env):
-//   RIOT_SSID, RIOT_TDID, ... — same as xmpp-tracker.js cookie mode
-//   GH_REPO                   — "owner/repo" (defaults to detecting from git remote)
+// Optional env:
+//   GH_REPO         — "owner/repo" (defaults to detecting from git remote)
+//   RIOT_YAML_PATH  — override path to RiotGamesPrivateSettings.yaml
 //
 // Required: `gh` CLI installed and authenticated (`gh auth status`).
 import "dotenv/config";
 import { spawn } from "node:child_process";
-import { readCookiesFromEnv } from "../src/xmpp/cookies.js";
+import { readCookiesFromEnv, readRiotCookies } from "../src/xmpp/cookies.js";
 import { reauth, fetchPasToken, decodeJwtPayload } from "../src/xmpp/rso.js";
 
 const WATCH = process.argv.includes("--watch");
@@ -59,11 +63,31 @@ async function pushSecret(repo, name, value) {
   console.log(`  ✓ ${name} pushed (len=${value.length})`);
 }
 
-async function refreshOnce(repo) {
-  const cookies = readCookiesFromEnv();
-  if (!cookies) throw new Error("RIOT_SSID missing in .env");
+async function loadCookies() {
+  // Prefer YAML — re-logging into Riot Client updates this file in place, so
+  // each refresh cycle picks up the new cookies automatically.
+  const yamlPath = process.env.RIOT_YAML_PATH;
+  try {
+    const cookies = yamlPath ? await readRiotCookies(yamlPath) : await readRiotCookies();
+    if (cookies.length > 0) {
+      const names = cookies.map((c) => c.name).join(",");
+      console.log(`  cookies: YAML (${cookies.length} found: ${names})`);
+      return cookies;
+    }
+  } catch (err) {
+    console.warn(`  cookies: YAML read failed (${err.message}), falling back to env`);
+  }
+  const envCookies = readCookiesFromEnv();
+  if (envCookies) {
+    console.log(`  cookies: .env (${envCookies.length} found)`);
+    return envCookies;
+  }
+  throw new Error("no cookies available — YAML missing and RIOT_SSID not in .env");
+}
 
+async function refreshOnce(repo) {
   console.log(`[${new Date().toISOString()}] reauth...`);
+  const cookies = await loadCookies();
   const tokens = await reauth(cookies);
   const pas = await fetchPasToken(tokens.access_token);
   const pasPayload = decodeJwtPayload(pas);
@@ -73,6 +97,15 @@ async function refreshOnce(repo) {
   console.log(`  pushing to ${repo}...`);
   await pushSecret(repo, "RIOT_ACCESS_TOKEN", tokens.access_token);
   await pushSecret(repo, "RIOT_PAS_TOKEN", pas);
+
+  // Kick off the workflow so it runs with the fresh token immediately,
+  // instead of waiting up to 55 min for the next cron fire.
+  try {
+    await run(GH_EXE, ["workflow", "run", "tracker.yml", "--repo", repo, "--ref", "main"]);
+    console.log(`  ✓ workflow triggered`);
+  } catch (err) {
+    console.warn(`  ! workflow trigger failed (non-fatal): ${err.message}`);
+  }
   console.log(`  done`);
 }
 

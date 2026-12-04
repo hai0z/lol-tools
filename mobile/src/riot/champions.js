@@ -118,4 +118,10 @@ export class ChampionMap {
     if (!Number.isFinite(id) || id <= 0 || !this.version) return null;
     return `https://ddragon.leagueoflegends.com/cdn/${this.version}/img/profileicon/${id}.png`;
   }
+
+  itemIconUrl(itemId) {
+    const id = Number(itemId);
+    if (!Number.isFinite(id) || id <= 0 || !this.version) return null;
+    return `https://ddragon.leagueoflegends.com/cdn/${this.version}/img/item/${id}.png`;
+  }
 }

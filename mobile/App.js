@@ -25,9 +25,15 @@ import { JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono/700Bold
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
-import { decodeJwtPayload, extractSelfAccountFromTokens, fetchPasToken } from "./src/riot/rso";
+import {
+  decodeJwtPayload,
+  extractSelfAccountFromTokens,
+  fetchEntitlementsToken,
+  fetchPasToken,
+} from "./src/riot/rso";
 import { ChampionMap } from "./src/riot/champions";
 import { isInGame, summarizeIngameQueues, summarizePresence } from "./src/riot/presence";
+import { fetchMatchHistoryByPuuid } from "./src/riot/matchhistory";
 import { MobileRiotXmppClient, isNativeTlsAvailable } from "./src/riot/xmpp-client";
 import {
   DEFAULT_SETTINGS,
@@ -59,6 +65,7 @@ import { SpotlightCard } from "./src/components/SpotlightCard";
 import { RadarPanel } from "./src/components/RadarPanel";
 import { FriendRow } from "./src/components/FriendRow";
 import { SettingsTab } from "./src/components/SettingsModal";
+import { MatchHistoryModal } from "./src/components/MatchHistoryModal";
 
 const STATE_PRIORITY = { dnd: 3, chat: 2, away: 1 };
 
@@ -118,11 +125,21 @@ function MainScreen() {
   const [status, setStatus] = useState(() => (isNativeTlsAvailable() ? "booting" : "expo_go"));
   const [statusNote, setStatusNote] = useState("");
   const [selfAccount, setSelfAccount] = useState(null);
+  const [selfIconId, setSelfIconId] = useState(null);
+  const [selfLevel, setSelfLevel] = useState(null);
   const [loginVisible, setLoginVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [reauthAttempt, setReauthAttempt] = useState(0);
   const [silentReauthActive, setSilentReauthActive] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Match History modal state (tap any friend row or your own Spotlight card!)
+  const [historyPlayer, setHistoryPlayer] = useState(null);
+  const [historyMatches, setHistoryMatches] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(null);
+  const matchCacheRef = useRef(new Map()); // puuid -> { ts, matches, profileIcon, summonerLevel }
+  const historyReqRef = useRef(0);
 
   const [activeTab, setActiveTab] = useState("radar"); // "radar" | "friends" | "feed" | "settings"
   const [radarFilter, setRadarFilter] = useState("online"); // "online" | "ingame" | "watched"
@@ -230,6 +247,181 @@ function MainScreen() {
     setSilentReauthActive(true);
   }, []);
 
+  const ensureEntitlementsToken = useCallback(async () => {
+    const sess = tokensRef.current;
+    if (!sess?.access_token) throw new Error("Bạn chưa đăng nhập tài khoản Riot.");
+    if (sess.entitlementsToken && sess.expiresAt > Date.now() + 60_000) {
+      return sess.entitlementsToken;
+    }
+    const ent = await fetchEntitlementsToken(sess.access_token);
+    const updated = { ...sess, entitlementsToken: ent };
+    tokensRef.current = updated;
+    saveSessionTokens(updated);
+    return ent;
+  }, []);
+
+  const syncSelfProfileIcon = useCallback(async () => {
+    const puuid = selfPuuidRef.current;
+    const sess = tokensRef.current;
+    if (!puuid || !sess?.access_token) return;
+    try {
+      await champMapRef.current.load();
+      const entitlementsToken = await ensureEntitlementsToken();
+      const res = await fetchMatchHistoryByPuuid({
+        accessToken: sess.access_token,
+        entitlementsToken,
+        pasToken: sess.pasToken,
+        puuid,
+        count: 1,
+        champMap: champMapRef.current,
+      });
+      if (res.profileIcon) {
+        setSelfIconId(res.profileIcon);
+        if (tokensRef.current) {
+          tokensRef.current = {
+            ...tokensRef.current,
+            selfIconId: res.profileIcon,
+            selfLevel: res.summonerLevel || tokensRef.current.selfLevel || null,
+          };
+          saveSessionTokens(tokensRef.current);
+        }
+      }
+      if (res.summonerLevel) {
+        setSelfLevel(res.summonerLevel);
+      }
+    } catch {}
+  }, [ensureEntitlementsToken]);
+
+  const loadMatchHistoryFor = useCallback(
+    async (player, { force = false } = {}) => {
+      if (!player?.puuid) return;
+      const reqId = ++historyReqRef.current;
+      setHistoryPlayer(player);
+      setHistoryError(null);
+
+      const cached = matchCacheRef.current.get(player.puuid);
+      if (!force && cached && Date.now() - cached.ts < 120_000) {
+        setHistoryMatches(cached.matches);
+        setHistoryLoading(false);
+        return;
+      }
+
+      setHistoryMatches(cached?.matches || []);
+      setHistoryLoading(true);
+
+      try {
+        await champMapRef.current.load();
+        const sess = tokensRef.current;
+        if (!sess?.access_token) {
+          throw new Error("Bạn cần đăng nhập Riot trước để xem lịch sử đấu.");
+        }
+        const entitlementsToken = await ensureEntitlementsToken();
+        const res = await fetchMatchHistoryByPuuid({
+          accessToken: sess.access_token,
+          entitlementsToken,
+          pasToken: sess.pasToken,
+          puuid: player.puuid,
+          count: 15,
+          champMap: champMapRef.current,
+        });
+        if (historyReqRef.current !== reqId) return;
+
+        matchCacheRef.current.set(player.puuid, { ts: Date.now(), ...res });
+        setHistoryMatches(res.matches);
+
+        // Enrich player header + backfill missing avatar into nameMap / selfIconId!
+        const freshAvatarUrl = res.profileIcon
+          ? champMapRef.current.profileIconUrl(res.profileIcon)
+          : player.avatarUrl;
+        if (freshAvatarUrl || res.summonerLevel) {
+          setHistoryPlayer((cur) =>
+            cur && cur.puuid === player.puuid
+              ? {
+                  ...cur,
+                  avatarUrl: freshAvatarUrl || cur.avatarUrl,
+                  level: res.summonerLevel || cur.level || null,
+                }
+              : cur,
+          );
+        }
+        if (res.profileIcon) {
+          if (selfPuuidRef.current && player.puuid === selfPuuidRef.current) {
+            setSelfIconId(res.profileIcon);
+            if (res.summonerLevel) setSelfLevel(res.summonerLevel);
+            if (tokensRef.current) {
+              tokensRef.current = {
+                ...tokensRef.current,
+                selfIconId: res.profileIcon,
+                selfLevel: res.summonerLevel || tokensRef.current.selfLevel || null,
+              };
+              saveSessionTokens(tokensRef.current);
+            }
+          } else {
+            const existing = nameMapRef.current.get(player.puuid);
+            if (existing && existing.iconId !== res.profileIcon) {
+              nameMapRef.current.set(player.puuid, { ...existing, iconId: res.profileIcon });
+              dirtyNameRef.current = true;
+              flushPresenceBatch();
+              scheduleSaveNameCache();
+            }
+          }
+        }
+      } catch (err) {
+        if (historyReqRef.current !== reqId) return;
+        setHistoryError(err?.message || "Không tải được lịch sử đấu.");
+      } finally {
+        if (historyReqRef.current === reqId) {
+          setHistoryLoading(false);
+        }
+      }
+    },
+    [ensureEntitlementsToken, flushPresenceBatch, scheduleSaveNameCache],
+  );
+
+  const handleOpenFriendHistory = useCallback(
+    (friend) => {
+      if (settingsRef.current.hapticsEnabled) {
+        Haptics.selectionAsync().catch(() => {});
+      }
+      loadMatchHistoryFor({
+        puuid: friend.puuid,
+        gameName: friend.gameName,
+        tagLine: friend.tagLine,
+        avatarUrl: friend.avatarUrl,
+        level: null,
+      });
+    },
+    [loadMatchHistoryFor],
+  );
+
+  const handleOpenSelfHistory = useCallback(() => {
+    const puuid = selfPuuidRef.current;
+    if (!puuid) return;
+    if (settingsRef.current.hapticsEnabled) {
+      Haptics.selectionAsync().catch(() => {});
+    }
+    const [gName, tLine] = (selfAccount || "Bạn").split("#");
+    const avatarUrl = selfIconId ? champMapRef.current.profileIconUrl(selfIconId) : null;
+    loadMatchHistoryFor({
+      puuid,
+      gameName: gName,
+      tagLine: tLine || "",
+      avatarUrl,
+      level: selfLevel,
+    });
+  }, [loadMatchHistoryFor, selfAccount, selfIconId, selfLevel]);
+
+  const handleCloseHistory = useCallback(() => {
+    historyReqRef.current += 1;
+    setHistoryPlayer(null);
+  }, []);
+
+  const handleRefreshHistory = useCallback(() => {
+    if (historyPlayer) {
+      loadMatchHistoryFor(historyPlayer, { force: true });
+    }
+  }, [historyPlayer, loadMatchHistoryFor]);
+
   const connectWithTokens = useCallback(
     async (tokens, { fromCache = false } = {}) => {
       if (!isNativeTlsAvailable()) {
@@ -285,6 +477,9 @@ function MainScreen() {
           expiresAt: accessExpiresAt,
           pasToken,
           pasExpiresAt,
+          entitlementsToken: tokens.entitlementsToken || tokensRef.current?.entitlementsToken || null,
+          selfIconId: tokens.selfIconId || tokensRef.current?.selfIconId || null,
+          selfLevel: tokens.selfLevel || tokensRef.current?.selfLevel || null,
         };
         tokensRef.current = sessionObj;
         saveSessionTokens(sessionObj);
@@ -314,9 +509,18 @@ function MainScreen() {
           },
           onPresence: (p) => {
             if (!p?.puuid) return;
-            if (selfPuuidRef.current && p.puuid === selfPuuidRef.current) return;
-
             const iconId = Number(p.lol?.detail?.profileIcon || p.lol?.detail?.icon || 0) || null;
+            if (selfPuuidRef.current && p.puuid === selfPuuidRef.current) {
+              if (iconId) {
+                setSelfIconId(iconId);
+                if (tokensRef.current) {
+                  tokensRef.current = { ...tokensRef.current, selfIconId: iconId };
+                  saveSessionTokens(tokensRef.current);
+                }
+              }
+              return;
+            }
+
             if (iconId) {
               const cur = nameMapRef.current.get(p.puuid);
               if (cur && cur.iconId !== iconId) {
@@ -482,6 +686,8 @@ function MainScreen() {
 
         setStatus("connected");
         setStatusNote("Ẩn danh · Real-time");
+        // Fetch real self Summoner Avatar & Level in background (non-blocking!)
+        syncSelfProfileIcon();
       } catch (err) {
         if (connectSeqRef.current !== mySeq || manualPauseRef.current) return;
         const msg = String(err?.message || "");
@@ -526,6 +732,7 @@ function MainScreen() {
       schedulePresenceFlush,
       scheduleSaveNameCache,
       showToast,
+      syncSelfProfileIcon,
       triggerSilentReauth,
     ],
   );
@@ -567,6 +774,8 @@ function MainScreen() {
         const { puuid, riotId } = extractSelfAccountFromTokens(savedSession);
         if (puuid) selfPuuidRef.current = puuid;
         if (riotId) setSelfAccount(riotId);
+        if (savedSession.selfIconId) setSelfIconId(savedSession.selfIconId);
+        if (savedSession.selfLevel) setSelfLevel(savedSession.selfLevel);
       }
       startSessionFlow();
     })();
@@ -630,6 +839,9 @@ function MainScreen() {
     clearSessionTokens();
     selfPuuidRef.current = null;
     setSelfAccount(null);
+    setSelfIconId(null);
+    setSelfLevel(null);
+    matchCacheRef.current.clear();
     onlineRef.current = new Map();
     setOnlineMap(new Map());
     setStatus("needs_login");
@@ -815,6 +1027,11 @@ function MainScreen() {
   const dockBottomOffset = Math.max(insets.bottom, 10);
   const listBottomPadding = dockBottomOffset + 90;
 
+  const selfAvatarUrl = useMemo(
+    () => (selfIconId ? champMapRef.current.profileIconUrl(selfIconId) : null),
+    [selfIconId],
+  );
+
   const renderFriendItem = useCallback(
     ({ item }) => (
       <FriendRow
@@ -822,9 +1039,10 @@ function MainScreen() {
         theme={theme}
         nowMinute={nowMinute}
         onToggleWatch={handleToggleWatch}
+        onOpenHistory={handleOpenFriendHistory}
       />
     ),
-    [handleToggleWatch, nowMinute, theme],
+    [handleOpenFriendHistory, handleToggleWatch, nowMinute, theme],
   );
 
   const renderEventItem = useCallback(
@@ -840,12 +1058,15 @@ function MainScreen() {
           theme={theme}
           activeChamp={activeChamp}
           selfAccount={selfAccount}
+          selfAvatarUrl={selfAvatarUrl}
+          selfLevel={selfLevel}
           status={status}
           statusNote={statusNote}
           onCycleChampion={handleCycleChampion}
           onTogglePause={handleTogglePause}
           onRefresh={handlePullRefresh}
           onLogin={handleOpenLogin}
+          onOpenSelfHistory={handleOpenSelfHistory}
         />
 
         <RadarPanel
@@ -898,12 +1119,15 @@ function MainScreen() {
       handleCycleChampion,
       handleOpenFeedTab,
       handleOpenLogin,
+      handleOpenSelfHistory,
       handlePullRefresh,
       handleSelectRadarFilter,
       handleTogglePause,
       latestEventClock,
       radarFilter,
       selfAccount,
+      selfAvatarUrl,
+      selfLevel,
       status,
       statusNote,
       theme,
@@ -932,7 +1156,8 @@ function MainScreen() {
             <View style={styles.brandLeft}>
               <HexAvatar
                 size={34}
-                initials="LT"
+                uri={selfAvatarUrl}
+                initials={(selfAccount || "LT").slice(0, 2).toUpperCase()}
                 borderColor={theme.primary}
                 bgColor={theme.bgDeep}
                 textColor={theme.accent}
@@ -1294,6 +1519,17 @@ function MainScreen() {
       />
 
       <LogoutCookieCleaner active={loggingOut} onDone={handleDoneLogout} />
+
+      <MatchHistoryModal
+        visible={Boolean(historyPlayer)}
+        player={historyPlayer}
+        matches={historyMatches}
+        loading={historyLoading}
+        error={historyError}
+        theme={theme}
+        onRefresh={handleRefreshHistory}
+        onClose={handleCloseHistory}
+      />
     </View>
   );
 }

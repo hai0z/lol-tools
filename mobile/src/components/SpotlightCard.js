@@ -1,23 +1,27 @@
 import React from "react";
-import { ImageBackground, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { FONTS } from "../theme/typography";
 import { ChamferCard, DiamondDot, HexAvatar, SlantedPill } from "./HextechPrimitives";
 
-// Mobile evolution of Desktop V2's iconic Cinematic Hero Spotlight Card (.dash-self-card).
-// Features the active Region Champion Splash sweeping from the right behind an obsidian scrim,
-// Hexagon Summoner portrait, Riot ID, stealth/Vanguard status pill, and quick HUD icon controls.
+// Mobile evolution of Desktop V2's Cinematic Hero Spotlight Card (.dash-self-card).
+// Frames the 16:9 Champion Splash top-aligned at 1.0x natural width (never chops off the
+// champion's face!), shows your real Summoner Avatar + Level + Riot ID, and opens your
+// own match history on tap.
 export const SpotlightCard = React.memo(function SpotlightCard({
   theme,
   activeChamp,
   selfAccount,
+  selfAvatarUrl,
+  selfLevel,
   status,
   statusNote,
   onCycleChampion,
   onTogglePause,
   onRefresh,
   onLogin,
+  onOpenSelfHistory,
 }) {
   const [gameName, tagLine] = (selfAccount || "").split("#");
   const initials = (gameName || "LT").slice(0, 2).toUpperCase();
@@ -36,11 +40,11 @@ export const SpotlightCard = React.memo(function SpotlightCard({
         : theme.primary;
 
   const statusFill = isConnected
-    ? "rgba(16, 185, 129, 0.16)"
+    ? "rgba(16, 185, 129, 0.18)"
     : isPaused
-      ? "rgba(245, 158, 11, 0.16)"
+      ? "rgba(245, 158, 11, 0.18)"
       : needsLogin || isError
-        ? "rgba(244, 63, 94, 0.16)"
+        ? "rgba(244, 63, 94, 0.18)"
         : theme.primarySoft;
 
   const statusText = isConnected
@@ -63,7 +67,7 @@ export const SpotlightCard = React.memo(function SpotlightCard({
       topBeamColors={[theme.primary, theme.accent]}
       cornerAccentColor={theme.primary}
     >
-      {/* Card Header Strip matching Desktop V2 .dash-self-card .bento-header */}
+      {/* Card Header Strip */}
       <View style={[styles.header, { borderBottomColor: "rgba(255,255,255,0.08)" }]}>
         <View style={styles.headerLeft}>
           <Ionicons name="flame" size={14} color={theme.accent} />
@@ -112,34 +116,75 @@ export const SpotlightCard = React.memo(function SpotlightCard({
         </View>
       </View>
 
-      {/* Cinematic Champion Splash Stage sweeping smoothly from the right */}
-      <ImageBackground
-        source={{ uri: activeChamp.splash }}
-        resizeMode="cover"
-        style={styles.stage}
-        imageStyle={styles.stageImg}
-      >
+      {/* Top-aligned 16:9 Champion Splash Stage (1.0x natural width — champion face always intact!) */}
+      <View style={styles.stageWrap}>
+        <Image
+          source={{ uri: activeChamp.splash }}
+          resizeMode="cover"
+          style={styles.stageArt}
+          fadeDuration={0}
+        />
+
+        {/* Smooth vertical bottom fade + left obsidian vignette for crisp text readability */}
         <LinearGradient
           colors={[
-            `${theme.surfaceSolid}FA`,
-            `${theme.surfaceSolid}EB`,
-            `${theme.surfaceSolid}96`,
-            `${theme.surfaceSolid}30`,
+            `${theme.bgDeep}18`,
+            `${theme.bgDeep}72`,
+            `${theme.surfaceSolid}E8`,
+            theme.surfaceSolid,
           ]}
-          locations={[0, 0.34, 0.66, 1]}
+          locations={[0, 0.36, 0.72, 1]}
+          style={StyleSheet.absoluteFillObject}
+          pointerEvents="none"
+        />
+        <LinearGradient
+          colors={[`${theme.surfaceSolid}DC`, `${theme.surfaceSolid}55`, "transparent"]}
+          locations={[0, 0.45, 0.85]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
-          style={styles.stageScrim}
-        >
+          style={StyleSheet.absoluteFillObject}
+          pointerEvents="none"
+        />
+
+        {/* Top-right Region & Champion Art Tag */}
+        <View style={styles.artCaptionRow}>
+          <View style={[styles.artTag, { borderColor: theme.borderSubtle }]}>
+            <Text style={styles.artTagText}>
+              {theme.name.toUpperCase()} · {activeChamp.name.toUpperCase()}
+            </Text>
+          </View>
+
+          {selfAccount && onOpenSelfHistory ? (
+            <TouchableOpacity
+              onPress={onOpenSelfHistory}
+              activeOpacity={0.76}
+              style={[styles.historyChip, { borderColor: theme.border, backgroundColor: "rgba(5,8,15,0.68)" }]}
+            >
+              <Ionicons name="time-outline" size={12} color={theme.primary} />
+              <Text style={[styles.historyChipText, { color: "#F8FAFC" }]}>LỊCH SỬ</Text>
+              <Ionicons name="chevron-forward" size={11} color={theme.primary} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Bottom-docked Profile Row (Real Summoner Avatar + Riot ID + Status Pill) */}
+        <View style={styles.stageContent}>
           <View style={styles.profileRow}>
-            <HexAvatar
-              size={52}
-              initials={initials}
-              borderColor={statusColor}
-              bgColor={theme.bgDeep}
-              textColor={theme.primary}
-              strokeWidth={1.8}
-            />
+            <View style={styles.selfAvatarWrap}>
+              <HexAvatar
+                size={54}
+                uri={selfAvatarUrl}
+                initials={initials}
+                borderColor={statusColor}
+                bgColor={theme.bgDeep}
+                textColor={theme.primary}
+              />
+              {selfLevel ? (
+                <View style={[styles.lvlBadge, { backgroundColor: theme.bgDeep, borderColor: theme.border }]}>
+                  <Text style={styles.lvlText}>{selfLevel}</Text>
+                </View>
+              ) : null}
+            </View>
 
             <View style={styles.identityCol}>
               <View style={styles.nameRow}>
@@ -153,15 +198,10 @@ export const SpotlightCard = React.memo(function SpotlightCard({
                 ) : null}
               </View>
 
-              <Text style={styles.regionMeta} numberOfLines={1}>
-                {theme.name.toUpperCase()} · {activeChamp.name.toUpperCase()}
-              </Text>
-
               <View style={styles.pillWrap}>
                 <SlantedPill
-                  skew={5}
                   fill={statusFill}
-                  borderColor={`${statusColor}88`}
+                  borderColor={`${statusColor}90`}
                   contentStyle={styles.statusPillInner}
                 >
                   <DiamondDot size={5} color={statusColor} />
@@ -219,8 +259,8 @@ export const SpotlightCard = React.memo(function SpotlightCard({
               ) : null}
             </View>
           ) : null}
-        </LinearGradient>
-      </ImageBackground>
+        </View>
+      </View>
     </ChamferCard>
   );
 });
@@ -231,8 +271,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 14,
-    height: 46,
+    height: 44,
     borderBottomWidth: 1,
+    backgroundColor: "rgba(0,0,0,0.22)",
   },
   headerLeft: {
     flexDirection: "row",
@@ -258,26 +299,86 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stage: {
-    width: "100%",
+  stageWrap: {
+    position: "relative",
+    minHeight: 164,
+    justifyContent: "space-between",
+    overflow: "hidden",
   },
-  stageImg: {
-    opacity: 0.72,
+  stageArt: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 215,
   },
-  stageScrim: {
-    paddingHorizontal: 15,
-    paddingVertical: 14,
-    gap: 12,
+  artCaptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    zIndex: 2,
+  },
+  artTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderWidth: 1,
+    backgroundColor: "rgba(5, 8, 15, 0.58)",
+  },
+  artTagText: {
+    fontFamily: FONTS.monoSemi,
+    color: "#E2E8F0",
+    fontSize: 9,
+    letterSpacing: 1.0,
+  },
+  historyChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderWidth: 1,
+  },
+  historyChipText: {
+    fontFamily: FONTS.display,
+    fontSize: 9.5,
+    letterSpacing: 0.9,
+  },
+  stageContent: {
+    paddingHorizontal: 14,
+    paddingTop: 34,
+    paddingBottom: 14,
+    gap: 11,
+    zIndex: 2,
   },
   profileRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 13,
   },
+  selfAvatarWrap: {
+    position: "relative",
+    width: 54,
+    height: 54,
+  },
+  lvlBadge: {
+    position: "absolute",
+    bottom: -6,
+    alignSelf: "center",
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderWidth: 1,
+  },
+  lvlText: {
+    fontFamily: FONTS.monoBold,
+    color: "#F8FAFC",
+    fontSize: 8.5,
+  },
   identityCol: {
     flex: 1,
     minWidth: 0,
-    gap: 3,
+    gap: 4,
   },
   nameRow: {
     flexDirection: "row",
@@ -287,25 +388,23 @@ const styles = StyleSheet.create({
   riotName: {
     fontFamily: FONTS.display,
     color: "#FFFFFF",
-    fontSize: 18,
+    fontSize: 19,
     letterSpacing: 0.3,
     flexShrink: 1,
+    textShadowColor: "rgba(0,0,0,0.9)",
+    textShadowRadius: 8,
+    textShadowOffset: { width: 0, height: 1 },
   },
   riotTag: {
     fontFamily: FONTS.monoSemi,
-    fontSize: 12,
-  },
-  regionMeta: {
-    fontFamily: FONTS.mono,
-    color: "#94A3B8",
-    fontSize: 10,
-    letterSpacing: 1.1,
+    fontSize: 12.5,
   },
   pillWrap: {
-    marginTop: 5,
+    marginTop: 2,
   },
   statusPillInner: {
     paddingVertical: 3.5,
+    paddingHorizontal: 9,
   },
   statusPillText: {
     fontFamily: FONTS.display,
@@ -313,7 +412,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.9,
   },
   ctaRow: {
-    marginTop: 2,
+    marginTop: 4,
+    gap: 6,
   },
   ctaBtnInner: {
     paddingVertical: 9,
@@ -326,9 +426,9 @@ const styles = StyleSheet.create({
   },
   noteRow: {
     gap: 8,
-    paddingTop: 4,
+    paddingTop: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.1)",
+    borderTopColor: "rgba(255,255,255,0.12)",
   },
   noteText: {
     fontFamily: FONTS.body,

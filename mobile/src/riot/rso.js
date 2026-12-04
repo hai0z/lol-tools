@@ -80,3 +80,24 @@ export async function fetchPasToken(accessToken) {
   }
   return (await res.text()).trim();
 }
+
+export async function fetchEntitlementsToken(accessToken) {
+  const res = await fetch("https://entitlements.auth.riotgames.com/api/token/v1", {
+    method: "POST",
+    headers: {
+      "User-Agent": RIOT_CLIENT_UA,
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ urn: "urn:entitlement" }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Entitlements fetch failed (${res.status}): ${body.slice(0, 160)}`);
+  }
+  const j = await res.json();
+  if (!j?.entitlements_token) {
+    throw new Error("Missing entitlements_token in Riot response");
+  }
+  return j.entitlements_token;
+}

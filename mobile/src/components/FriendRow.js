@@ -42,8 +42,14 @@ const STATUS_META = {
 };
 
 // 120 FPS Ultra-fast Memoized Esports Friend Card (ZERO SVG, ZERO LinearGradient per row!).
-// Pure native CALayer views + hardware UIImageView portraits + GPU skewX slanted pills.
-export const FriendRow = React.memo(function FriendRow({ friend, theme, nowMinute, onToggleWatch }) {
+// Tap row to view friend's Match History; tap ★ to toggle Watchlist.
+export const FriendRow = React.memo(function FriendRow({
+  friend,
+  theme,
+  nowMinute,
+  onToggleWatch,
+  onOpenHistory,
+}) {
   const stKey = friend.online ? friend.state || "chat" : "offline";
   const st = STATUS_META[stKey] || STATUS_META.offline;
   const isIngame = friend.online && friend.state === "dnd";
@@ -90,7 +96,11 @@ export const FriendRow = React.memo(function FriendRow({ friend, theme, nowMinut
       {/* Top 1px specular sheen */}
       <View style={styles.topSheen} />
 
-      <View style={styles.row}>
+      <TouchableOpacity
+        onPress={() => onOpenHistory?.(friend)}
+        activeOpacity={0.76}
+        style={styles.row}
+      >
         {/* Angular Hextech Summoner Avatar + Diamond status node */}
         <View style={styles.avatarWrap}>
           <HexAvatar
@@ -167,23 +177,29 @@ export const FriendRow = React.memo(function FriendRow({ friend, theme, nowMinut
             </Text>
           </SlantedPill>
 
-          <TouchableOpacity
-            onPress={() => onToggleWatch(friend)}
-            style={[
-              styles.starBtn,
-              friend.watched && styles.starBtnActive,
-            ]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            activeOpacity={0.72}
-          >
-            <Ionicons
-              name={friend.watched ? "star" : "star-outline"}
-              size={14}
-              color={friend.watched ? "#FACC15" : "#64748B"}
-            />
-          </TouchableOpacity>
+          <View style={styles.rightSubRow}>
+            <View style={styles.histHint}>
+              <Ionicons name="time-outline" size={11} color="#64748B" />
+              <Text style={styles.histHintText}>LSĐ</Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => onToggleWatch(friend)}
+              style={[
+                styles.starBtn,
+                friend.watched && styles.starBtnActive,
+              ]}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              activeOpacity={0.72}
+            >
+              <Ionicons
+                name={friend.watched ? "star" : "star-outline"}
+                size={14}
+                color={friend.watched ? "#FACC15" : "#64748B"}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
+      </TouchableOpacity>
     </View>
   );
 });
@@ -286,7 +302,28 @@ const styles = StyleSheet.create({
   rightCol: {
     alignItems: "flex-end",
     justifyContent: "center",
-    gap: 7,
+    gap: 6,
+  },
+  rightSubRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  histHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(0,0,0,0.24)",
+  },
+  histHintText: {
+    fontFamily: FONTS.mono,
+    color: "#64748B",
+    fontSize: 8.5,
+    letterSpacing: 0.4,
   },
   pillInner: {
     paddingHorizontal: 8,

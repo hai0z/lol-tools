@@ -1,5 +1,5 @@
 import React from "react";
-import { Image, ImageBackground, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { FONTS } from "../theme/typography";
 
@@ -7,18 +7,30 @@ import { FONTS } from "../theme/typography";
 // ZERO <Svg>, ZERO <ClipPath>, ZERO onLayout->setState thrashing -> locked 60/120 FPS on iOS!
 
 // Full-screen Desktop V2 Runeterra Champion Splash backdrop + Dual Region Aurora + Scrim.
-// Memoized so it NEVER re-renders during list scrolling or XMPP updates.
+// Anchors the 16:9 splash naturally near the top (no 2.2x portrait stretch!) fading smoothly to bgDeep.
 export const HextechBackdrop = React.memo(function HextechBackdrop({ theme, splashUrl }) {
   return (
     <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: theme.bgDeep }]} />
 
-      <ImageBackground
-        source={{ uri: splashUrl }}
-        resizeMode="cover"
-        style={StyleSheet.absoluteFillObject}
-        imageStyle={{ opacity: 0.36 }}
-      />
+      <View style={styles.backdropArtWrap}>
+        <Image
+          source={{ uri: splashUrl }}
+          resizeMode="cover"
+          style={styles.backdropArtImg}
+          fadeDuration={0}
+        />
+        <LinearGradient
+          colors={[
+            `${theme.bgDeep}60`,
+            `${theme.bg}A8`,
+            `${theme.bgDeep}EB`,
+            theme.bgDeep,
+          ]}
+          locations={[0, 0.42, 0.80, 1]}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </View>
 
       {/* Top-left & Top-right Region Ambient Aurora (pure native GPU LinearGradients) */}
       <LinearGradient
@@ -28,22 +40,10 @@ export const HextechBackdrop = React.memo(function HextechBackdrop({ theme, spla
         style={styles.auroraTop}
       />
       <LinearGradient
-        colors={[`${theme.accent}24`, "transparent"]}
+        colors={[`${theme.accent}22`, "transparent"]}
         start={{ x: 0.95, y: 0 }}
         end={{ x: 0.35, y: 0.45 }}
         style={styles.auroraTop}
-      />
-
-      {/* Editorial Atmospheric Vertical Scrim */}
-      <LinearGradient
-        colors={[
-          `${theme.bgDeep}66`,
-          `${theme.bg}B2`,
-          `${theme.bgDeep}EB`,
-          `${theme.bgDeep}FA`,
-        ]}
-        locations={[0, 0.35, 0.72, 1]}
-        style={StyleSheet.absoluteFillObject}
       />
     </View>
   );
@@ -267,12 +267,28 @@ export function HexSwatch({ size = 9, color }) {
 }
 
 const styles = StyleSheet.create({
+  backdropArtWrap: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 310,
+    overflow: "hidden",
+  },
+  backdropArtImg: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 270,
+    opacity: 0.36,
+  },
   auroraTop: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    height: "52%",
+    height: "46%",
   },
   cardRoot: {
     position: "relative",

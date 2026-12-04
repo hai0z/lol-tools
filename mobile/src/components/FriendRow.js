@@ -42,15 +42,17 @@ const STATUS_META = {
 };
 
 // 120 FPS Ultra-fast Memoized Esports Friend Card (ZERO SVG, ZERO LinearGradient per row!).
-// Tap row to view friend's Match History; tap chat button to message; tap ★ to toggle Watchlist.
+// Tap row to view Match History; tap red IN-GAME pill to open Live Game Scout; tap chat to message; tap ★ for Watchlist.
 export const FriendRow = React.memo(function FriendRow({
   friend,
   theme,
   nowMinute,
   unreadCount = 0,
+  duoCount = 0,
   onToggleWatch,
   onOpenHistory,
   onOpenChat,
+  onOpenLiveGame,
 }) {
   const stKey = friend.online ? friend.state || "chat" : "offline";
   const st = STATUS_META[stKey] || STATUS_META.offline;
@@ -159,16 +161,27 @@ export const FriendRow = React.memo(function FriendRow({
             ) : null}
           </View>
 
-          {summary?.rank ? (
-            <Text style={styles.rankText} numberOfLines={1}>
-              {summary.rank.toUpperCase()}
-            </Text>
+          {summary?.rank || duoCount > 0 ? (
+            <View style={styles.rankRow}>
+              {summary?.rank ? (
+                <Text style={styles.rankText} numberOfLines={1}>
+                  {summary.rank.toUpperCase()}
+                </Text>
+              ) : null}
+              {duoCount > 0 ? (
+                <View style={styles.duoBadge}>
+                  <Ionicons name="people" size={9.5} color="#FACC15" />
+                  <Text style={styles.duoBadgeText}>DUO +{duoCount}</Text>
+                </View>
+              ) : null}
+            </View>
           ) : null}
         </View>
 
-        {/* Right: GPU Slanted Status / Live Timer Pill + Watchlist ★ Button */}
+        {/* Right: GPU Slanted Status / Live Timer Pill (tappable for Live Scout!) + Chat + ★ */}
         <View style={styles.rightCol}>
           <SlantedPill
+            onPress={isIngame && onOpenLiveGame ? () => onOpenLiveGame(friend) : undefined}
             fill={st.bg}
             borderColor={st.border}
             contentStyle={styles.pillInner}
@@ -177,6 +190,7 @@ export const FriendRow = React.memo(function FriendRow({
             <Text style={[styles.pillText, { color: st.color }]}>
               {elapsed || st.label}
             </Text>
+            {isIngame ? <Ionicons name="eye-outline" size={11} color={st.color} /> : null}
           </SlantedPill>
 
           <View style={styles.rightSubRow}>
@@ -314,11 +328,33 @@ const styles = StyleSheet.create({
     fontSize: 12,
     flexShrink: 1,
   },
+  rankRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   rankText: {
     fontFamily: FONTS.mono,
     color: "rgba(203, 213, 225, 0.55)",
     fontSize: 9.5,
     letterSpacing: 0.8,
+  },
+  duoBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    backgroundColor: "rgba(250, 204, 21, 0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(250, 204, 21, 0.45)",
+    borderRadius: 3,
+  },
+  duoBadgeText: {
+    fontFamily: FONTS.monoBold,
+    color: "#FACC15",
+    fontSize: 8.5,
+    letterSpacing: 0.5,
   },
   rightCol: {
     alignItems: "flex-end",

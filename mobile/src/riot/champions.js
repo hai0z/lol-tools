@@ -124,4 +124,25 @@ export class ChampionMap {
     if (!Number.isFinite(id) || id <= 0 || !this.version) return null;
     return `https://ddragon.leagueoflegends.com/cdn/${this.version}/img/item/${id}.png`;
   }
+
+  spellIconUrl(spellId) {
+    const SPELL_KEYS = {
+      1: "SummonerBoost",
+      3: "SummonerExhaust",
+      4: "SummonerFlash",
+      6: "SummonerHaste",
+      7: "SummonerHeal",
+      11: "SummonerSmite",
+      12: "SummonerTeleport",
+      14: "SummonerDot",
+      21: "SummonerBarrier",
+      32: "SummonerSnowball",
+      39: "SummonerSnowURFSnowball_Mark",
+      2201: "SummonerCherryHold",
+      2202: "SummonerCherryFlash",
+    };
+    const key = SPELL_KEYS[Number(spellId)];
+    if (!key || !this.version) return null;
+    return `https://ddragon.leagueoflegends.com/cdn/${this.version}/img/spell/${key}.png`;
+  }
 }

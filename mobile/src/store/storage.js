@@ -24,6 +24,8 @@ export const DEFAULT_SETTINGS = {
   regionChamps: {},
   autoGuardOnPcPlay: true,
   hapticsEnabled: true,
+  riotApiKey: "",
+  riotPlatform: "vn2",
 };
 
 export async function loadWatchlist() {

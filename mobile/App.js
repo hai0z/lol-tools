@@ -34,6 +34,11 @@ import {
 import { ChampionMap } from "./src/riot/champions";
 import { isInGame, summarizeIngameQueues, summarizePresence } from "./src/riot/presence";
 import { computeSelfSpotlightStats, fetchMatchHistoryByPuuid } from "./src/riot/matchhistory";
+import {
+  analyzeRecentForm,
+  fetchSpectatorActiveGame,
+  scoutLivePlayers,
+} from "./src/riot/livegame";
 import { MobileRiotXmppClient, isNativeTlsAvailable } from "./src/riot/xmpp-client";
 import {
   DEFAULT_SETTINGS,
@@ -70,6 +75,7 @@ import { SettingsTab } from "./src/components/SettingsModal";
 import { MatchHistoryModal } from "./src/components/MatchHistoryModal";
 import { ChatModal } from "./src/components/ChatModal";
 import { ChatInboxTab } from "./src/components/ChatInboxTab";
+import { LiveGameModal } from "./src/components/LiveGameModal";
 
 const STATE_PRIORITY = { dnd: 3, chat: 2, away: 1 };
 
@@ -155,6 +161,19 @@ function MainScreen() {
   const activeChatPuuidRef = useRef(null);
   const saveChatsTimerRef = useRef(null);
   const archiveFetchedRef = useRef(new Set());
+
+  // Live Game Scout modal state (tap any friend's red IN-GAME / timer pill!)
+  const [liveGamePuuid, setLiveGamePuuid] = useState(null);
+  const [liveFriendForm, setLiveFriendForm] = useState(null);
+  const [liveSpectator, setLiveSpectator] = useState({
+    loading: false,
+    reason: null,
+    message: null,
+    game: null,
+    scouting: false,
+    formsMap: new Map(),
+  });
+  const liveReqRef = useRef(0);
 
   const [activeTab, setActiveTab] = useState("radar"); // "radar" | "friends" | "chat" | "feed" | "settings"
   const [radarFilter, setRadarFilter] = useState("online"); // "online" | "ingame" | "watched"
@@ -552,6 +571,137 @@ function MainScreen() {
   const handleCloseChat = useCallback(() => {
     setActiveChatPuuid(null);
     setLoadingArchive(false);
+  }, []);
+
+  const loadLiveGameFor = useCallback(
+    async (friend, { apiKeyOverride = null } = {}) => {
+      if (!friend?.puuid) return;
+      const reqId = ++liveReqRef.current;
+      setHistoryPlayer(null);
+      setActiveChatPuuid(null);
+      setLiveGamePuuid(friend.puuid);
+      setLiveFriendForm(null);
+
+      const apiKey = (apiKeyOverride ?? settingsRef.current.riotApiKey ?? "").trim();
+      const platform = settingsRef.current.riotPlatform || "vn2";
+
+      setLiveSpectator({
+        loading: Boolean(apiKey),
+        reason: apiKey ? null : "no_key",
+        message: null,
+        game: null,
+        scouting: false,
+        formsMap: new Map(),
+      });
+
+      await champMapRef.current.load().catch(() => {});
+      if (liveReqRef.current !== reqId) return;
+
+      // 1) Parallel: fetch friend's own 10-match form via zero-key Riot SGP
+      const loadOwnForm = async () => {
+        try {
+          const cached = matchCacheRef.current.get(friend.puuid);
+          let matches = cached && Date.now() - cached.ts < 120_000 ? cached.matches : null;
+          if (!matches && tokensRef.current?.access_token) {
+            const entitlementsToken = await ensureEntitlementsToken();
+            const res = await fetchMatchHistoryByPuuid({
+              accessToken: tokensRef.current.access_token,
+              entitlementsToken,
+              pasToken: tokensRef.current.pasToken,
+              puuid: friend.puuid,
+              count: 10,
+              champMap: champMapRef.current,
+            });
+            matches = res.matches;
+            matchCacheRef.current.set(friend.puuid, { ts: Date.now(), ...res });
+          }
+          if (liveReqRef.current !== reqId || !matches) return;
+          setLiveFriendForm(
+            analyzeRecentForm(matches, null, friend.summary?.champion || null),
+          );
+        } catch {}
+      };
+      loadOwnForm();
+
+      // 2) If user provided an optional Riot API Key, fetch full 5v5 Spectator + scout all 10 players!
+      if (!apiKey) return;
+      try {
+        const specRes = await fetchSpectatorActiveGame({
+          puuid: friend.puuid,
+          apiKey,
+          platform,
+          champMap: champMapRef.current,
+        });
+        if (liveReqRef.current !== reqId) return;
+
+        if (!specRes.ok || !specRes.game) {
+          setLiveSpectator({
+            loading: false,
+            reason: specRes.reason,
+            message: specRes.message || null,
+            game: null,
+            scouting: false,
+            formsMap: new Map(),
+          });
+          return;
+        }
+
+        setLiveSpectator({
+          loading: false,
+          reason: "ok",
+          message: null,
+          game: specRes.game,
+          scouting: Boolean(tokensRef.current?.access_token),
+          formsMap: new Map(),
+        });
+
+        // Scout all 10 live players' recent 10 matches in parallel via zero-key SGP!
+        if (tokensRef.current?.access_token) {
+          const entitlementsToken = await ensureEntitlementsToken();
+          const formsMap = await scoutLivePlayers({
+            players: specRes.game.participants,
+            accessToken: tokensRef.current.access_token,
+            entitlementsToken,
+            pasToken: tokensRef.current.pasToken,
+            champMap: champMapRef.current,
+          });
+          if (liveReqRef.current !== reqId) return;
+          setLiveSpectator((cur) => ({
+            ...cur,
+            scouting: false,
+            formsMap,
+          }));
+          const targetForm = formsMap.get(friend.puuid);
+          if (targetForm) setLiveFriendForm(targetForm);
+        }
+      } catch (err) {
+        if (liveReqRef.current !== reqId) return;
+        setLiveSpectator({
+          loading: false,
+          reason: "error",
+          message: err?.message || "Không thể kết nối Riot Spectator",
+          game: null,
+          scouting: false,
+          formsMap: new Map(),
+        });
+      }
+    },
+    [ensureEntitlementsToken],
+  );
+
+  const handleOpenLiveGame = useCallback(
+    (friend) => {
+      if (settingsRef.current.hapticsEnabled) {
+        Haptics.selectionAsync().catch(() => {});
+      }
+      loadLiveGameFor(friend);
+    },
+    [loadLiveGameFor],
+  );
+
+  const handleCloseLiveGame = useCallback(() => {
+    liveReqRef.current += 1;
+    setLiveGamePuuid(null);
   }, []);
 
   const handleSendMessage = useCallback(
@@ -1244,6 +1394,35 @@ function MainScreen() {
     return map;
   }, [allFriends]);
 
+  const rosterPuuids = useMemo(() => new Set(allFriends.map((f) => f.puuid)), [allFriends]);
+
+  // Automatically detect friends playing together in the same live game via XMPP gameId!
+  const duoMapByPuuid = useMemo(() => {
+    const byGame = new Map();
+    for (const f of allFriends) {
+      const gid = f.online && f.state === "dnd" ? f.summary?.gameId : null;
+      if (!gid) continue;
+      if (!byGame.has(gid)) byGame.set(gid, []);
+      byGame.get(gid).push(f);
+    }
+    const result = new Map();
+    for (const group of byGame.values()) {
+      if (group.length < 2) continue;
+      for (const f of group) {
+        result.set(
+          f.puuid,
+          group.filter((o) => o.puuid !== f.puuid),
+        );
+      }
+    }
+    return result;
+  }, [allFriends]);
+
+  const liveGameFriend = useMemo(() => {
+    if (!liveGamePuuid) return null;
+    return friendsByPuuid.get(liveGamePuuid) || null;
+  }, [friendsByPuuid, liveGamePuuid]);
+
   const onlineFriendsList = useMemo(
     () => allFriends.filter((f) => f.online),
     [allFriends],
@@ -1314,12 +1493,23 @@ function MainScreen() {
         theme={theme}
         nowMinute={nowMinute}
         unreadCount={unreadByPuuid[item.puuid] || 0}
+        duoCount={(duoMapByPuuid.get(item.puuid) || []).length}
         onToggleWatch={handleToggleWatch}
         onOpenHistory={handleOpenFriendHistory}
         onOpenChat={handleOpenChat}
+        onOpenLiveGame={handleOpenLiveGame}
       />
     ),
-    [handleOpenChat, handleOpenFriendHistory, handleToggleWatch, nowMinute, theme, unreadByPuuid],
+    [
+      duoMapByPuuid,
+      handleOpenChat,
+      handleOpenFriendHistory,
+      handleOpenLiveGame,
+      handleToggleWatch,
+      nowMinute,
+      theme,
+      unreadByPuuid,
+    ],
   );
 
   const renderEventItem = useCallback(
@@ -1854,6 +2044,32 @@ function MainScreen() {
           handleOpenFriendHistory(peer);
         }}
         onClose={handleCloseChat}
+      />
+
+      <LiveGameModal
+        visible={Boolean(liveGameFriend)}
+        friend={liveGameFriend}
+        duoFriends={liveGameFriend ? duoMapByPuuid.get(liveGameFriend.puuid) || [] : []}
+        friendForm={liveFriendForm}
+        spectator={liveSpectator}
+        rosterPuuids={rosterPuuids}
+        hasApiKey={Boolean(settings.riotApiKey && settings.riotApiKey.trim())}
+        theme={theme}
+        fallbackSplashUrl={activeChamp.splash}
+        onRefresh={() => liveGameFriend && loadLiveGameFor(liveGameFriend)}
+        onSaveApiKey={(key) => {
+          handleUpdateSettings({ riotApiKey: key });
+          if (liveGameFriend) loadLiveGameFor(liveGameFriend, { apiKeyOverride: key });
+        }}
+        onOpenHistory={(player) => {
+          handleCloseLiveGame();
+          handleOpenFriendHistory(player);
+        }}
+        onOpenChat={(peer) => {
+          handleCloseLiveGame();
+          handleOpenChat(peer);
+        }}
+        onClose={handleCloseLiveGame}
       />
     </View>
   );

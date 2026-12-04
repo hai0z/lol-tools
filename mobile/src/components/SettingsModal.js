@@ -1,15 +1,17 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ImageBackground,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
+import { RIOT_PLATFORMS } from "../riot/livegame";
 import { REGION_LIST, champSplashUrl, getRegionChampion } from "../theme/regions";
 import { FONTS } from "../theme/typography";
 import { ChamferCard, DiamondDot, HexSwatch, SlantedPill } from "./HextechPrimitives";
@@ -27,6 +29,14 @@ export const SettingsTab = React.memo(function SettingsTab({
   onLogout,
 }) {
   const activeChamp = getRegionChampion(theme, settings.regionChamps);
+  const [apiKeyDraft, setApiKeyDraft] = useState(settings.riotApiKey || "");
+  const [apiSaved, setApiSaved] = useState(false);
+
+  const handleSaveApiKey = () => {
+    onUpdateSettings({ riotApiKey: apiKeyDraft.trim() });
+    setApiSaved(true);
+    setTimeout(() => setApiSaved(false), 2000);
+  };
 
   const handlePickChampion = (champKey) => {
     const nextRegionChamps = { ...(settings.regionChamps || {}), [theme.id]: champKey };
@@ -245,6 +255,68 @@ export const SettingsTab = React.memo(function SettingsTab({
         </View>
       </ChamferCard>
 
+      {/* 5. Optional Riot API Key for Live 5v5 Opponent Scouting */}
+      <View style={[styles.sectionHeadRow, { marginTop: 20 }]}>
+        <DiamondDot size={6} color="#F43F5E" />
+        <Text style={styles.sectionLabel}>SOI TRẬN LIVE 5V5 (RIOT API KEY — TÙY CHỌN)</Text>
+      </View>
+      <ChamferCard
+        fillTop={theme.surface2}
+        fillBottom={theme.surface}
+        borderColor={theme.borderSubtle}
+        contentStyle={styles.cardPad}
+      >
+        <Text style={styles.toggleSub}>
+          Xem đồng hồ, tướng, Duo & phong độ bạn bè không cần key. Dán Riot API Key (developer.riotgames.com) để soi thêm đủ 10 người (5v5 đối thủ, phép bổ trợ, lượt cấm).
+        </Text>
+
+        <View style={styles.platRow}>
+          {RIOT_PLATFORMS.map((p) => {
+            const active = (settings.riotPlatform || "vn2") === p.id;
+            return (
+              <TouchableOpacity
+                key={p.id}
+                onPress={() => onUpdateSettings({ riotPlatform: p.id })}
+                style={[
+                  styles.platChip,
+                  {
+                    borderColor: active ? theme.primary : "rgba(255,255,255,0.12)",
+                    backgroundColor: active ? theme.primarySoft : "rgba(0,0,0,0.3)",
+                  },
+                ]}
+              >
+                <Text style={[styles.platChipText, active && { color: theme.primary }]}>
+                  {p.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View style={styles.apiInputRow}>
+          <TextInput
+            value={apiKeyDraft}
+            onChangeText={setApiKeyDraft}
+            placeholder="RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+            placeholderTextColor="#64748B"
+            style={[
+              styles.apiInput,
+              { backgroundColor: theme.bgDeep, borderColor: theme.borderSubtle },
+            ]}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry={false}
+          />
+          <TouchableOpacity
+            onPress={handleSaveApiKey}
+            style={[styles.apiSaveBtn, { backgroundColor: theme.primary }]}
+            activeOpacity={0.78}
+          >
+            <Text style={styles.apiSaveText}>{apiSaved ? "ĐÃ LƯU" : "LƯU"}</Text>
+          </TouchableOpacity>
+        </View>
+      </ChamferCard>
+
       <Text style={styles.footnote}>
         LOL TRACKER MOBILE · RUNETERRA PRO HUD V2{"\n"}
         Standalone iOS Foreground · 0 Server · Auto-disconnect in background
@@ -383,6 +455,52 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   divider: { height: 1, marginVertical: 13 },
+  platRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 8,
+  },
+  platChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderRadius: 4,
+  },
+  platChipText: {
+    fontFamily: FONTS.monoSemi,
+    color: "#94A3B8",
+    fontSize: 10.5,
+  },
+  apiInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 10,
+  },
+  apiInput: {
+    flex: 1,
+    height: 38,
+    borderWidth: 1,
+    borderRadius: 5,
+    paddingHorizontal: 10,
+    fontFamily: FONTS.mono,
+    color: "#F8FAFC",
+    fontSize: 11.5,
+  },
+  apiSaveBtn: {
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  apiSaveText: {
+    fontFamily: FONTS.display,
+    color: "#05080F",
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
   footnote: {
     fontFamily: FONTS.mono,
     color: "#64748B",

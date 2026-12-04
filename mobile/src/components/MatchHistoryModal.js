@@ -289,13 +289,19 @@ export const MatchHistoryModal = React.memo(function MatchHistoryModal({
     <Modal
       visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
+      presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
       <SafeAreaProvider>
-        <SafeAreaView style={[styles.root, { backgroundColor: theme.bgDeep }]} edges={["top", "bottom"]}>
+        <SafeAreaView
+          style={[styles.root, { backgroundColor: theme.bgDeep }]}
+          edges={["top", "left", "right", "bottom"]}
+        >
           {/* Header */}
           <View style={[styles.header, { backgroundColor: theme.surfaceSolid, borderBottomColor: theme.border }]}>
+            <TouchableOpacity onPress={onClose} style={styles.backBtn} hitSlop={8}>
+              <Ionicons name="chevron-back" size={22} color="#E2E8F0" />
+            </TouchableOpacity>
             <View style={styles.headerLeft}>
               <HexAvatar
                 size={38}
@@ -338,9 +344,6 @@ export const MatchHistoryModal = React.memo(function MatchHistoryModal({
                 hitSlop={6}
               >
                 <Ionicons name="refresh-outline" size={16} color={theme.primary} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={8}>
-                <Ionicons name="close" size={22} color="#CBD5E1" />
               </TouchableOpacity>
             </View>
           </View>
@@ -513,10 +516,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    gap: 10,
+    gap: 8,
+  },
+  backBtn: {
+    width: 34,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerLeft: {
     flexDirection: "row",

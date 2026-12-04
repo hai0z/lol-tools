@@ -117,38 +117,36 @@ const LivePlayerRow = React.memo(function LivePlayerRow({
           <Text style={styles.pChampText} numberOfLines={1}>
             {player.champion}
           </Text>
-          {form?.champGames > 0 ? (
+          {form?.masteryText ? (
             <Text style={styles.pFamiliarText} numberOfLines={1}>
-              · {form.champGames} trận ({form.champWinRate}%)
+              · {form.masteryText}
             </Text>
           ) : null}
         </View>
       </View>
 
-      {/* Right: Scouted Recent Form (WR% + KDA + 5 W/L dots) */}
+      {/* Right: Real Ranked Tier + LP + Season Winrate (LEAGUE-V4) */}
       <View style={styles.pRight}>
-        {form && form.games > 0 ? (
+        {form ? (
           <>
-            <View style={styles.pStatTop}>
-              <Text style={[styles.pWrText, { color: wrColor }]}>{form.winRate}%</Text>
-              <Text style={styles.pKdaText}>
-                {form.kdaRatio != null ? `${form.kdaRatio} KDA` : "—"}
+            <Text style={styles.pRankText} numberOfLines={1}>
+              {form.rankText}
+            </Text>
+            {form.games > 0 ? (
+              <View style={styles.pStatTop}>
+                <Text style={[styles.pWrText, { color: wrColor }]}>{form.winRate}%</Text>
+                <Text style={styles.pKdaText}>
+                  {form.wins}T-{form.losses}B
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.pNoData}>
+                {isRosterFriend ? "Xem LSĐ ›" : "—"}
               </Text>
-            </View>
-            <View style={styles.miniPipRow}>
-              {form.recentWL.map((wl, i) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.miniPip,
-                    { backgroundColor: wl === "W" ? "#10B981" : "#F43F5E" },
-                  ]}
-                />
-              ))}
-            </View>
+            )}
           </>
         ) : (
-          <Text style={styles.pNoData}>Xem LSĐ ›</Text>
+          <Text style={styles.pNoData}>{isRosterFriend ? "Xem LSĐ ›" : "…"}</Text>
         )}
       </View>
     </TouchableOpacity>
@@ -161,7 +159,7 @@ export const LiveGameModal = React.memo(function LiveGameModal({
   duoFriends = [],
   friendForm,
   spectator, // { loading, reason, message, game, scouting, formsMap }
-  rosterPuuids,
+  rosterByRiotId,
   hasApiKey,
   theme,
   fallbackSplashUrl,
@@ -536,28 +534,30 @@ export const LiveGameModal = React.memo(function LiveGameModal({
                       ) : null}
                     </View>
 
-                    {team.players.map((pl, idx) => (
-                      <LivePlayerRow
-                        key={pl.puuid || String(idx)}
-                        player={pl}
-                        form={spectator?.formsMap?.get(pl.puuid) || null}
-                        isRosterFriend={Boolean(pl.puuid && rosterPuuids?.has(pl.puuid))}
-                        theme={theme}
-                        onInspectPlayer={(p) => {
-                          if (!p.puuid) return;
-                          onOpenHistory?.({
-                            puuid: p.puuid,
-                            gameName: p.gameName,
-                            tagLine: p.tagLine,
-                            avatarUrl: p.avatarUrl,
-                          });
-                        }}
-                      />
-                    ))}
+                    {team.players.map((pl, idx) => {
+                      const matchedFriend =
+                        rosterByRiotId?.get(String(pl.riotId || "").toLowerCase()) || null;
+                      return (
+                        <LivePlayerRow
+                          key={pl.puuid || String(idx)}
+                          player={pl}
+                          form={spectator?.formsMap?.get(pl.puuid) || null}
+                          isRosterFriend={Boolean(matchedFriend)}
+                          theme={theme}
+                          onInspectPlayer={() => {
+                            if (matchedFriend) {
+                              onOpenHistory?.(matchedFriend);
+                            } else if (pl.isTarget && friend) {
+                              onOpenHistory?.(friend);
+                            }
+                          }}
+                        />
+                      );
+                    })}
                   </ChamferCard>
                 ))}
                 <Text style={styles.tapHint}>
-                  Bấm vào bất kỳ ai trong 10 người để xem chi tiết 15 trận gần nhất của họ
+                  Hiện Rank, LP, Tỉ lệ thắng mùa & Thông Thạo tướng đang cầm của cả 10 người
                 </Text>
               </View>
             ) : (
@@ -1013,8 +1013,13 @@ const styles = StyleSheet.create({
   },
   pRight: {
     alignItems: "flex-end",
-    gap: 3,
-    minWidth: 74,
+    gap: 2,
+    minWidth: 92,
+  },
+  pRankText: {
+    fontFamily: FONTS.bodySemi,
+    color: "#E2E8F0",
+    fontSize: 10.5,
   },
   pStatTop: {
     flexDirection: "row",

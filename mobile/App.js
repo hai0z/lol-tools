@@ -627,6 +627,8 @@ function MainScreen() {
       if (!apiKey) return;
       try {
         const specRes = await fetchSpectatorActiveGame({
+          gameName: friend.gameName,
+          tagLine: friend.tagLine,
           puuid: friend.puuid,
           apiKey,
           platform,
@@ -651,29 +653,22 @@ function MainScreen() {
           reason: "ok",
           message: null,
           game: specRes.game,
-          scouting: Boolean(tokensRef.current?.access_token),
+          scouting: true,
           formsMap: new Map(),
         });
 
-        // Scout all 10 live players' recent 10 matches in parallel via zero-key SGP!
-        if (tokensRef.current?.access_token) {
-          const entitlementsToken = await ensureEntitlementsToken();
-          const formsMap = await scoutLivePlayers({
-            players: specRes.game.participants,
-            accessToken: tokensRef.current.access_token,
-            entitlementsToken,
-            pasToken: tokensRef.current.pasToken,
-            champMap: champMapRef.current,
-          });
-          if (liveReqRef.current !== reqId) return;
-          setLiveSpectator((cur) => ({
-            ...cur,
-            scouting: false,
-            formsMap,
-          }));
-          const targetForm = formsMap.get(friend.puuid);
-          if (targetForm) setLiveFriendForm(targetForm);
-        }
+        // Scout all 10 live players' Rank/LP (LEAGUE-V4) + Live Champion Mastery (CHAMPION-MASTERY-V4)!
+        const formsMap = await scoutLivePlayers({
+          players: specRes.game.participants,
+          apiKey,
+          platform,
+        });
+        if (liveReqRef.current !== reqId) return;
+        setLiveSpectator((cur) => ({
+          ...cur,
+          scouting: false,
+          formsMap,
+        }));
       } catch (err) {
         if (liveReqRef.current !== reqId) return;
         setLiveSpectator({
@@ -1394,7 +1389,13 @@ function MainScreen() {
     return map;
   }, [allFriends]);
 
-  const rosterPuuids = useMemo(() => new Set(allFriends.map((f) => f.puuid)), [allFriends]);
+  const rosterByRiotId = useMemo(() => {
+    const map = new Map();
+    for (const f of allFriends) {
+      if (f.label) map.set(f.label.toLowerCase(), f);
+    }
+    return map;
+  }, [allFriends]);
 
   // Automatically detect friends playing together in the same live game via XMPP gameId!
   const duoMapByPuuid = useMemo(() => {
@@ -2052,7 +2053,7 @@ function MainScreen() {
         duoFriends={liveGameFriend ? duoMapByPuuid.get(liveGameFriend.puuid) || [] : []}
         friendForm={liveFriendForm}
         spectator={liveSpectator}
-        rosterPuuids={rosterPuuids}
+        rosterByRiotId={rosterByRiotId}
         hasApiKey={Boolean(settings.riotApiKey && settings.riotApiKey.trim())}
         theme={theme}
         fallbackSplashUrl={activeChamp.splash}

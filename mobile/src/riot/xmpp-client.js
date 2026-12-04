@@ -642,17 +642,28 @@ export class MobileRiotXmppClient {
     const statusMatch = s.match(/<status>([^<]*)<\/status>/);
     const gameMatch = s.match(/<games>([\s\S]*?)<\/games>/);
 
-    let lol = null;
+    const gamesMap = {};
     if (gameMatch) {
-      const games = gameMatch[1];
-      const lolMatch = games.match(/<league_of_legends\b[^>]*>([\s\S]*?)<\/league_of_legends>/);
-      if (lolMatch) {
-        const lolXml = lolMatch[1];
-        const stMatch = lolXml.match(/<st\b[^>]*>([^<]*)<\/st>/);
-        const pMatch = lolXml.match(/<p\b[^>]*>([\s\S]*?)<\/p>/);
+      const gamesXml = gameMatch[1];
+      const knownTags = [
+        "league_of_legends",
+        "tft",
+        "valorant",
+        "wild_rift",
+        "bacon",
+        "keystone",
+        "riot_mobile",
+      ];
+      for (const tag of knownTags) {
+        const re = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`);
+        const m = gamesXml.match(re);
+        if (!m) continue;
+        const inner = m[1];
+        const stMatch = inner.match(/<st\b[^>]*>([^<]*)<\/st>/);
+        const pMatch = inner.match(/<p\b[^>]*>([\s\S]*?)<\/p>/);
         const rawP = pMatch && pMatch[1] ? pMatch[1] : null;
         const detail = decodePresencePayload(rawP);
-        lol = {
+        gamesMap[tag] = {
           present: true,
           state: stMatch ? stMatch[1] : null,
           detail,
@@ -668,7 +679,8 @@ export class MobileRiotXmppClient {
       type,
       show: showMatch ? showMatch[1] : null,
       status: statusMatch ? statusMatch[1] : null,
-      lol,
+      lol: gamesMap.league_of_legends || null,
+      games: gamesMap,
     };
   }
 

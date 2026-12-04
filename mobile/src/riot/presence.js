@@ -179,6 +179,169 @@ export function isInGame(detail) {
   return detail?.gameStatus === "inGame";
 }
 
+const VALID_ACTIVE_STATES = new Set(["chat", "away", "dnd", "mobile"]);
+
+// Resolves ANY Riot XMPP presence stanza (LoL PC, TFT Mobile, Valorant, Wild Rift, LoR,
+// Riot Client, Riot Mobile) into a unified activity object with priority so LoL always
+// wins when a friend is logged into multiple Riot clients simultaneously.
+export function resolvePresenceActivity(p, championMap) {
+  if (!p || p.type === "unavailable") {
+    return { online: false, priority: 0, product: null, state: null, detail: null, summary: null };
+  }
+
+  const games = p.games || (p.lol ? { league_of_legends: p.lol } : {});
+  const fallbackShow = VALID_ACTIVE_STATES.has(p.show) ? p.show : null;
+
+  // 1. League of Legends PC / TFT (inside <league_of_legends> or <tft>)
+  const lol = games.league_of_legends || games.tft || null;
+  if (lol) {
+    const rawSt = lol.state || fallbackShow || "chat";
+    if (rawSt !== "offline" && VALID_ACTIVE_STATES.has(rawSt)) {
+      const detail = lol.detail || null;
+      const summary = summarizePresence(detail, championMap);
+      const isTftMobile =
+        Boolean(games.tft && !games.league_of_legends) ||
+        rawSt === "mobile" ||
+        String(detail?.product || "").toLowerCase() === "tft";
+      const inMatch = rawSt === "dnd" || isInGame(detail);
+      const effectiveState = inMatch ? "dnd" : rawSt === "mobile" ? "mobile" : rawSt;
+
+      const finalSummary = summary
+        ? {
+            ...summary,
+            queue:
+              summary.queue ||
+              (isTftMobile ? (inMatch ? "TFT Mobile" : "TFT Mobile · Đang online") : null),
+          }
+        : isTftMobile
+          ? { queue: "TFT Mobile", gameStatus: inMatch ? "inGame" : "outOfGame" }
+          : null;
+
+      return {
+        online: true,
+        priority: inMatch ? 6 : isTftMobile ? 4 : 5,
+        product: isTftMobile ? "tft_mobile" : "lol",
+        productLabel: isTftMobile ? "TFT Mobile" : "League of Legends",
+        state: effectiveState,
+        detail,
+        summary: finalSummary,
+      };
+    }
+  }
+
+  // 2. Other Riot Games (Valorant, Wild Rift / Tốc Chiến, Legends of Runeterra)
+  const otherGames = [
+    { tag: "valorant", product: "valorant", label: "Valorant" },
+    { tag: "wild_rift", product: "wild_rift", label: "Tốc Chiến" },
+    { tag: "bacon", product: "lor", label: "Runeterra" },
+  ];
+  for (const g of otherGames) {
+    const entry = games[g.tag];
+    if (!entry) continue;
+    const rawSt = entry.state || fallbackShow || "chat";
+    if (rawSt === "offline") continue;
+    const state = VALID_ACTIVE_STATES.has(rawSt) ? rawSt : "chat";
+    const inMatch = state === "dnd";
+    return {
+      online: true,
+      priority: inMatch ? 4.5 : 3.5,
+      product: g.product,
+      productLabel: g.label,
+      state,
+      detail: entry.detail || null,
+      summary: {
+        champion: null,
+        championIcon: null,
+        championSplash: null,
+        queue: inMatch ? `Đang chơi · ${g.label}` : `${g.label} · Ngoài sảnh`,
+        rank: null,
+        gameStatus: inMatch ? "inGame" : "outOfGame",
+        startedAt: extractStartedAt(entry.detail),
+        gameId: null,
+        level: null,
+      },
+    };
+  }
+
+  // 3. Riot Client (PC Launcher: <keystone>)
+  if (games.keystone) {
+    const rawSt = games.keystone.state || fallbackShow || "chat";
+    if (rawSt !== "offline") {
+      const state = rawSt === "away" ? "away" : "chat";
+      return {
+        online: true,
+        priority: 2,
+        product: "riot_client",
+        productLabel: "Riot Client",
+        state,
+        detail: games.keystone.detail || null,
+        summary: {
+          champion: null,
+          championIcon: null,
+          championSplash: null,
+          queue: state === "away" ? "Riot Client · AFK" : "Đang mở Riot Client",
+          rank: null,
+          gameStatus: "outOfGame",
+          startedAt: null,
+          gameId: null,
+          level: null,
+        },
+      };
+    }
+  }
+
+  // 4. Riot Mobile (<riot_mobile> or bare <show>mobile</show>)
+  if (games.riot_mobile || fallbackShow === "mobile") {
+    const rawSt = games.riot_mobile?.state || fallbackShow || "mobile";
+    if (rawSt !== "offline") {
+      return {
+        online: true,
+        priority: 1,
+        product: "riot_mobile",
+        productLabel: "Riot Mobile",
+        state: "mobile",
+        detail: games.riot_mobile?.detail || null,
+        summary: {
+          champion: null,
+          championIcon: null,
+          championSplash: null,
+          queue: "Đang online · Riot Mobile",
+          rank: null,
+          gameStatus: "outOfGame",
+          startedAt: null,
+          gameId: null,
+          level: null,
+        },
+      };
+    }
+  }
+
+  // 5. Fallback bare XMPP available presence with <show>chat/away/dnd</show>
+  if (fallbackShow) {
+    return {
+      online: true,
+      priority: 1,
+      product: "riot_client",
+      productLabel: "Riot Client",
+      state: fallbackShow,
+      detail: null,
+      summary: {
+        champion: null,
+        championIcon: null,
+        championSplash: null,
+        queue: "Đang mở Riot Client",
+        rank: null,
+        gameStatus: "outOfGame",
+        startedAt: null,
+        gameId: null,
+        level: null,
+      },
+    };
+  }
+
+  return { online: false, priority: 0, product: null, state: null, detail: null, summary: null };
+}
+
 export function formatDuration(ms) {
   const totalMin = Math.max(0, Math.floor(ms / 60000));
   if (totalMin < 60) return `${totalMin}p`;
@@ -197,6 +360,8 @@ export function summarizeIngameQueues(ingameFriends) {
     else if (/đơn|đôi|solo|duo/i.test(q)) q = "Rank";
     else if (/linh hoạt|flex/i.test(q)) q = "Flex";
     else if (/tft/i.test(q)) q = "TFT";
+    else if (/valorant/i.test(q)) q = "Valorant";
+    else if (/tốc chiến/i.test(q)) q = "Tốc Chiến";
     else if (/võ đài|arena/i.test(q)) q = "Võ Đài";
     else if (/thường|nhanh|normal|swift/i.test(q)) q = "Thường";
     counts.set(q, (counts.get(q) || 0) + 1);

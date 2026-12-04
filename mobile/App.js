@@ -32,7 +32,11 @@ import {
   fetchPasToken,
 } from "./src/riot/rso";
 import { ChampionMap } from "./src/riot/champions";
-import { isInGame, summarizeIngameQueues, summarizePresence } from "./src/riot/presence";
+import {
+  isInGame,
+  resolvePresenceActivity,
+  summarizeIngameQueues,
+} from "./src/riot/presence";
 import { computeSelfSpotlightStats, fetchMatchHistoryByPuuid } from "./src/riot/matchhistory";
 import {
   analyzeRecentForm,
@@ -77,7 +81,7 @@ import { ChatModal } from "./src/components/ChatModal";
 import { ChatInboxTab } from "./src/components/ChatInboxTab";
 import { LiveGameModal } from "./src/components/LiveGameModal";
 
-const STATE_PRIORITY = { dnd: 3, chat: 2, away: 1 };
+const STATE_PRIORITY = { dnd: 4, chat: 3, away: 2, mobile: 1 };
 
 function fmtClock(ts) {
   const d = new Date(ts);
@@ -191,6 +195,7 @@ function MainScreen() {
   const watchlistRef = useRef(watchlist);
   const nameMapRef = useRef(nameMap);
   const onlineRef = useRef(onlineMap);
+  const resourcesByPuuidRef = useRef(new Map()); // puuid -> Map<fullJid, activityEntry>
   const toastTimerRef = useRef(null);
   const saveNameTimerRef = useRef(null);
   const retryTimerRef = useRef(null);
@@ -790,6 +795,7 @@ function MainScreen() {
 
         const seenInSession = new Set();
         archiveFetchedRef.current.clear();
+        resourcesByPuuidRef.current.clear();
 
         const client = new MobileRiotXmppClient({
           accessToken: tokens.access_token,
@@ -869,10 +875,29 @@ function MainScreen() {
               }
             }
 
-            const state = p.lol?.state || null;
-            const isOnline =
-              p.type !== "unavailable" &&
-              (state === "chat" || state === "away" || state === "dnd");
+            const activity = resolvePresenceActivity(p, champMapRef.current);
+            const resKey = p.from || p.jid || p.puuid;
+            let resMap = resourcesByPuuidRef.current.get(p.puuid);
+            if (!activity.online) {
+              if (resMap) {
+                resMap.delete(resKey);
+                if (resMap.size === 0) resourcesByPuuidRef.current.delete(p.puuid);
+              }
+            } else {
+              if (!resMap) {
+                resMap = new Map();
+                resourcesByPuuidRef.current.set(p.puuid, resMap);
+              }
+              resMap.set(resKey, activity);
+            }
+
+            // Pick highest-priority active resource (LoL > TFT Mobile/Valorant/Wild Rift > Riot Client > Riot Mobile)
+            let best = null;
+            if (resMap && resMap.size > 0) {
+              for (const act of resMap.values()) {
+                if (!best || act.priority > best.priority) best = act;
+              }
+            }
 
             const cached = nameMapRef.current.get(p.puuid);
             const label = cached?.gameName
@@ -882,7 +907,7 @@ function MainScreen() {
               : p.puuid.slice(0, 8);
             const isWatched = watchlistRef.current.has(label.toLowerCase());
 
-            if (!isOnline) {
+            if (!best) {
               if (onlineRef.current.has(p.puuid)) {
                 onlineRef.current.delete(p.puuid);
                 dirtyOnlineRef.current = true;
@@ -901,14 +926,17 @@ function MainScreen() {
 
             seenInSession.add(p.puuid);
             const prevEntry = onlineRef.current.get(p.puuid);
-            const summary = summarizePresence(p.lol.detail, champMapRef.current);
+            const state = best.state;
+            const summary = best.summary;
 
             onlineRef.current.set(p.puuid, {
               puuid: p.puuid,
               jid: p.jid || cached?.jid || null,
+              product: best.product,
+              productLabel: best.productLabel,
               state,
-              iconId: iconId || cached?.iconId || null,
-              detail: p.lol.detail,
+              iconId: iconId || prevEntry?.iconId || cached?.iconId || null,
+              detail: best.detail,
               summary,
             });
             dirtyOnlineRef.current = true;
@@ -917,7 +945,7 @@ function MainScreen() {
             if (initialBurstDoneRef.current) {
               const justCameOnline = !prevEntry;
               const justEnteredGame =
-                prevEntry && !isInGame(prevEntry.detail) && isInGame(p.lol.detail);
+                prevEntry && !isInGame(prevEntry.detail) && isInGame(best.detail);
 
               if (justEnteredGame) {
                 const detailStr =
@@ -934,10 +962,10 @@ function MainScreen() {
               } else if (justCameOnline) {
                 const detailStr =
                   state === "dnd"
-                    ? "Đang trong trận"
+                    ? summary?.queue || "Đang trong trận"
                     : state === "away"
                       ? "Đang treo máy (AFK)"
-                      : "Vừa online";
+                      : summary?.queue || "Vừa online";
                 pushEvent({ kind: "online", title: label, detail: detailStr, watched: isWatched });
                 if (isWatched) {
                   if (settingsRef.current.hapticsEnabled) {
@@ -945,7 +973,7 @@ function MainScreen() {
                       () => {},
                     );
                   }
-                  showToast(`${label} vừa online!`, "online");
+                  showToast(`${label} vừa online (${detailStr})`, "online");
                 }
               }
             }
@@ -1193,6 +1221,7 @@ function MainScreen() {
     archiveFetchedRef.current.clear();
     matchCacheRef.current.clear();
     onlineRef.current = new Map();
+    resourcesByPuuidRef.current.clear();
     setOnlineMap(new Map());
     setStatus("needs_login");
     setStatusNote("Đã đăng xuất phiên Riot.");
@@ -1290,6 +1319,7 @@ function MainScreen() {
       list.push({
         puuid,
         jid: onlineEntry?.jid || cached?.jid || null,
+        product: onlineEntry?.product || null,
         gameName,
         tagLine,
         label,

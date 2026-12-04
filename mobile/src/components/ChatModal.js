@@ -121,7 +121,9 @@ export const ChatModal = React.memo(function ChatModal({
       ? "#F43F5E"
       : peer.state === "away"
         ? "#F59E0B"
-        : "#10B981";
+        : peer.state === "mobile"
+          ? "#0EA5E9"
+          : "#10B981";
 
   const statusLine = useMemo(() => {
     if (!peer) return "";

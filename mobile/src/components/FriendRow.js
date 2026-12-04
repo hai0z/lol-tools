@@ -32,6 +32,13 @@ const STATUS_META = {
     bg: "rgba(245, 158, 11, 0.16)",
     border: "rgba(245, 158, 11, 0.45)",
   },
+  mobile: {
+    label: "MOBILE",
+    color: "#38BDF8",
+    bar: "#0EA5E9",
+    bg: "rgba(14, 165, 233, 0.16)",
+    border: "rgba(14, 165, 233, 0.45)",
+  },
   offline: {
     label: "OFFLINE",
     color: "#64748B",
@@ -57,6 +64,8 @@ export const FriendRow = React.memo(function FriendRow({
   const stKey = friend.online ? friend.state || "chat" : "offline";
   const st = STATUS_META[stKey] || STATUS_META.offline;
   const isIngame = friend.online && friend.state === "dnd";
+  const canLiveScout =
+    isIngame && (!friend.product || friend.product === "lol" || friend.product === "tft_mobile");
   const initials = (friend.gameName || "?").slice(0, 2).toUpperCase();
 
   const summary = friend.summary || null;
@@ -181,7 +190,7 @@ export const FriendRow = React.memo(function FriendRow({
         {/* Right: GPU Slanted Status / Live Timer Pill (tappable for Live Scout!) + Chat + ★ */}
         <View style={styles.rightCol}>
           <SlantedPill
-            onPress={isIngame && onOpenLiveGame ? () => onOpenLiveGame(friend) : undefined}
+            onPress={canLiveScout && onOpenLiveGame ? () => onOpenLiveGame(friend) : undefined}
             fill={st.bg}
             borderColor={st.border}
             contentStyle={styles.pillInner}
@@ -190,7 +199,7 @@ export const FriendRow = React.memo(function FriendRow({
             <Text style={[styles.pillText, { color: st.color }]}>
               {elapsed || st.label}
             </Text>
-            {isIngame ? <Ionicons name="eye-outline" size={11} color={st.color} /> : null}
+            {canLiveScout ? <Ionicons name="eye-outline" size={11} color={st.color} /> : null}
           </SlantedPill>
 
           <View style={styles.rightSubRow}>

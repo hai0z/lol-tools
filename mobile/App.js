@@ -38,10 +38,12 @@ import { MobileRiotXmppClient, isNativeTlsAvailable } from "./src/riot/xmpp-clie
 import {
   DEFAULT_SETTINGS,
   clearSessionTokens,
+  loadChatHistory,
   loadNameCache,
   loadSessionTokens,
   loadSettings,
   loadWatchlist,
+  saveChatHistory,
   saveNameCache,
   saveSessionTokens,
   saveSettings,
@@ -66,6 +68,8 @@ import { RadarPanel } from "./src/components/RadarPanel";
 import { FriendRow } from "./src/components/FriendRow";
 import { SettingsTab } from "./src/components/SettingsModal";
 import { MatchHistoryModal } from "./src/components/MatchHistoryModal";
+import { ChatModal } from "./src/components/ChatModal";
+import { ChatInboxTab } from "./src/components/ChatInboxTab";
 
 const STATE_PRIORITY = { dnd: 3, chat: 2, away: 1 };
 
@@ -141,7 +145,17 @@ function MainScreen() {
   const matchCacheRef = useRef(new Map()); // puuid -> { ts, matches, profileIcon, summonerLevel }
   const historyReqRef = useRef(0);
 
-  const [activeTab, setActiveTab] = useState("radar"); // "radar" | "friends" | "feed" | "settings"
+  // 1-on-1 Riot XMPP Friend Chat state
+  const [chatThreads, setChatThreads] = useState({}); // puuid -> Message[]
+  const [unreadByPuuid, setUnreadByPuuid] = useState({}); // puuid -> number
+  const [activeChatPuuid, setActiveChatPuuid] = useState(null);
+  const [loadingArchive, setLoadingArchive] = useState(false);
+  const chatThreadsRef = useRef({});
+  const activeChatPuuidRef = useRef(null);
+  const saveChatsTimerRef = useRef(null);
+  const archiveFetchedRef = useRef(new Set());
+
+  const [activeTab, setActiveTab] = useState("radar"); // "radar" | "friends" | "chat" | "feed" | "settings"
   const [radarFilter, setRadarFilter] = useState("online"); // "online" | "ingame" | "watched"
   const [rosterFilter, setRosterFilter] = useState("all"); // "all" | "online" | "watched" | "offline"
   const [query, setQuery] = useState("");
@@ -175,6 +189,8 @@ function MainScreen() {
   watchlistRef.current = watchlist;
   nameMapRef.current = nameMap;
   onlineRef.current = onlineMap;
+  chatThreadsRef.current = chatThreads;
+  activeChatPuuidRef.current = activeChatPuuid;
 
   const theme = useMemo(() => getRegionTheme(settings.themeId), [settings.themeId]);
   const activeChamp = useMemo(
@@ -204,11 +220,70 @@ function MainScreen() {
     flushTimerRef.current = setTimeout(flushPresenceBatch, 200);
   }, [flushPresenceBatch]);
 
-  const showToast = useCallback((text, tone = "info") => {
+  const showToast = useCallback((text, tone = "info", onPress = null) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ text, tone });
-    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+    setToast({ text, tone, onPress });
+    toastTimerRef.current = setTimeout(() => setToast(null), 4200);
   }, []);
+
+  const scheduleSaveChats = useCallback(() => {
+    if (saveChatsTimerRef.current) return;
+    saveChatsTimerRef.current = setTimeout(() => {
+      saveChatsTimerRef.current = null;
+      saveChatHistory(chatThreadsRef.current);
+    }, 800);
+  }, []);
+
+  const appendChatMessages = useCallback(
+    (peerPuuid, incomingList, { markUnread = false } = {}) => {
+      if (!peerPuuid || !Array.isArray(incomingList) || incomingList.length === 0) return 0;
+      const existing = Array.isArray(chatThreadsRef.current[peerPuuid])
+        ? chatThreadsRef.current[peerPuuid]
+        : [];
+      const nextList = [...existing];
+      let addedCount = 0;
+      let addedIncoming = 0;
+
+      for (const msg of incomingList) {
+        if (!msg?.body) continue;
+        const dup = nextList.some(
+          (x) =>
+            (msg.id && x.id === msg.id) ||
+            (x.direction === msg.direction &&
+              x.body === msg.body &&
+              Math.abs((x.ts || 0) - (msg.ts || 0)) < 4000),
+        );
+        if (dup) continue;
+        nextList.push({
+          id: msg.id || `${peerPuuid}_${msg.ts || Date.now()}_${nextList.length}`,
+          peerPuuid,
+          peerJid: msg.peerJid || "",
+          direction: msg.direction === "out" ? "out" : "in",
+          body: msg.body,
+          ts: Number(msg.ts || Date.now()),
+        });
+        addedCount++;
+        if (msg.direction !== "out") addedIncoming++;
+      }
+
+      if (addedCount === 0) return 0;
+      nextList.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      const trimmed = nextList.slice(-80);
+      const nextThreads = { ...chatThreadsRef.current, [peerPuuid]: trimmed };
+      chatThreadsRef.current = nextThreads;
+      setChatThreads(nextThreads);
+      scheduleSaveChats();
+
+      if (markUnread && addedIncoming > 0 && activeChatPuuidRef.current !== peerPuuid) {
+        setUnreadByPuuid((prev) => ({
+          ...prev,
+          [peerPuuid]: (prev[peerPuuid] || 0) + addedIncoming,
+        }));
+      }
+      return addedCount;
+    },
+    [scheduleSaveChats],
+  );
 
   const pushEvent = useCallback(
     (ev) => {
@@ -408,6 +483,7 @@ function MainScreen() {
       tagLine: tLine || "",
       avatarUrl,
       level: selfLevel,
+      isSelf: true,
     });
   }, [loadMatchHistoryFor, selfAccount, selfIconId, selfLevel]);
 
@@ -421,6 +497,76 @@ function MainScreen() {
       loadMatchHistoryFor(historyPlayer, { force: true });
     }
   }, [historyPlayer, loadMatchHistoryFor]);
+
+  const handleOpenChat = useCallback((peer) => {
+    if (!peer?.puuid) return;
+    if (settingsRef.current.hapticsEnabled) {
+      Haptics.selectionAsync().catch(() => {});
+    }
+    // Close MatchHistoryModal first so iOS never stacks two full modals
+    setHistoryPlayer(null);
+    setActiveChatPuuid(peer.puuid);
+    setUnreadByPuuid((prev) => {
+      if (!prev[peer.puuid]) return prev;
+      const next = { ...prev };
+      delete next[peer.puuid];
+      return next;
+    });
+
+    const client = xmppRef.current;
+    if (client && !client.closed && !archiveFetchedRef.current.has(peer.puuid)) {
+      archiveFetchedRef.current.add(peer.puuid);
+      const targetJid =
+        peer.jid ||
+        onlineRef.current.get(peer.puuid)?.jid ||
+        nameMapRef.current.get(peer.puuid)?.jid ||
+        peer.puuid;
+      setLoadingArchive(true);
+      client
+        .fetchArchive(targetJid)
+        .then((archived) => {
+          if (Array.isArray(archived) && archived.length > 0) {
+            appendChatMessages(peer.puuid, archived, { markUnread: false });
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          setLoadingArchive(false);
+        });
+    }
+  }, [appendChatMessages]);
+
+  const handleCloseChat = useCallback(() => {
+    setActiveChatPuuid(null);
+    setLoadingArchive(false);
+  }, []);
+
+  const handleSendMessage = useCallback(
+    async (peer, text) => {
+      const client = xmppRef.current;
+      if (!client || client.closed) {
+        showToast("Chưa kết nối Riot XMPP — không gửi được tin nhắn", "warn");
+        return false;
+      }
+      const targetJid =
+        peer.jid ||
+        onlineRef.current.get(peer.puuid)?.jid ||
+        nameMapRef.current.get(peer.puuid)?.jid ||
+        peer.puuid;
+      try {
+        const sent = client.sendMessage(targetJid, text);
+        appendChatMessages(peer.puuid, [sent], { markUnread: false });
+        if (settingsRef.current.hapticsEnabled) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        }
+        return true;
+      } catch (err) {
+        showToast(err?.message || "Gửi tin nhắn thất bại", "warn");
+        return false;
+      }
+    },
+    [appendChatMessages, showToast],
+  );
 
   const connectWithTokens = useCallback(
     async (tokens, { fromCache = false } = {}) => {
@@ -485,10 +631,40 @@ function MainScreen() {
         saveSessionTokens(sessionObj);
 
         const seenInSession = new Set();
+        archiveFetchedRef.current.clear();
 
         const client = new MobileRiotXmppClient({
           accessToken: tokens.access_token,
           pasToken,
+          onMessage: (msg) => {
+            if (!msg?.peerPuuid || !msg.body) return;
+            const peerPuuid = msg.peerPuuid;
+            if (msg.peerJid) {
+              const cur = nameMapRef.current.get(peerPuuid);
+              if (cur && cur.jid !== msg.peerJid) {
+                nameMapRef.current.set(peerPuuid, { ...cur, jid: msg.peerJid });
+                scheduleSaveNameCache();
+              }
+            }
+            const isIncoming = msg.direction !== "out";
+            const added = appendChatMessages(peerPuuid, [msg], { markUnread: isIncoming });
+            if (added > 0 && isIncoming && activeChatPuuidRef.current !== peerPuuid) {
+              const cached = nameMapRef.current.get(peerPuuid);
+              const senderName = cached?.gameName || peerPuuid.slice(0, 8);
+              if (settingsRef.current.hapticsEnabled) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+              }
+              const preview = msg.body.length > 60 ? `${msg.body.slice(0, 60)}…` : msg.body;
+              showToast(`💬 ${senderName}: ${preview}`, "info", () => {
+                handleOpenChat({
+                  puuid: peerPuuid,
+                  jid: msg.peerJid || cached?.jid || null,
+                  gameName: senderName,
+                  tagLine: cached?.tagLine || "",
+                });
+              });
+            }
+          },
           onSelfPlayingElsewhere: () => {
             if (settingsRef.current.autoGuardOnPcPlay) {
               manualPauseRef.current = true;
@@ -521,10 +697,14 @@ function MainScreen() {
               return;
             }
 
-            if (iconId) {
+            if (iconId || p.jid) {
               const cur = nameMapRef.current.get(p.puuid);
-              if (cur && cur.iconId !== iconId) {
-                nameMapRef.current.set(p.puuid, { ...cur, iconId });
+              if (cur && ((iconId && cur.iconId !== iconId) || (p.jid && cur.jid !== p.jid))) {
+                nameMapRef.current.set(p.puuid, {
+                  ...cur,
+                  iconId: iconId || cur.iconId || null,
+                  jid: p.jid || cur.jid || null,
+                });
                 dirtyNameRef.current = true;
                 schedulePresenceFlush();
                 scheduleSaveNameCache();
@@ -567,6 +747,7 @@ function MainScreen() {
 
             onlineRef.current.set(p.puuid, {
               puuid: p.puuid,
+              jid: p.jid || cached?.jid || null,
               state,
               iconId: iconId || cached?.iconId || null,
               detail: p.lol.detail,
@@ -660,6 +841,7 @@ function MainScreen() {
                 gameName: item.gameName,
                 tagLine: item.tagLine || prev?.tagLine || "",
                 iconId: prev?.iconId || null,
+                jid: item.jid || prev?.jid || null,
               });
             }
             dirtyNameRef.current = true;
@@ -726,8 +908,10 @@ function MainScreen() {
       }
     },
     [
+      appendChatMessages,
       disconnectXmpp,
       flushPresenceBatch,
+      handleOpenChat,
       pushEvent,
       schedulePresenceFlush,
       scheduleSaveNameCache,
@@ -758,17 +942,20 @@ function MainScreen() {
     champMapRef.current.load().catch(() => {});
 
     (async () => {
-      const [wl, nm, cfg, savedSession] = await Promise.all([
+      const [wl, nm, cfg, savedSession, savedChats] = await Promise.all([
         loadWatchlist(),
         loadNameCache(),
         loadSettings(),
         loadSessionTokens(),
+        loadChatHistory(),
       ]);
       if (!mounted) return;
       nameMapRef.current = nm;
+      chatThreadsRef.current = savedChats;
       setWatchlist(wl);
       setNameMap(nm);
       setSettings(cfg);
+      setChatThreads(savedChats);
       if (savedSession?.access_token) {
         tokensRef.current = savedSession;
         const { puuid, riotId } = extractSelfAccountFromTokens(savedSession);
@@ -786,6 +973,7 @@ function MainScreen() {
       clearInterval(tick);
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
       if (saveNameTimerRef.current) clearTimeout(saveNameTimerRef.current);
+      if (saveChatsTimerRef.current) clearTimeout(saveChatsTimerRef.current);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       disconnectXmpp();
     };
@@ -841,6 +1029,9 @@ function MainScreen() {
     setSelfAccount(null);
     setSelfIconId(null);
     setSelfLevel(null);
+    setActiveChatPuuid(null);
+    setUnreadByPuuid({});
+    archiveFetchedRef.current.clear();
     matchCacheRef.current.clear();
     onlineRef.current = new Map();
     setOnlineMap(new Map());
@@ -939,6 +1130,7 @@ function MainScreen() {
       const watched = watchlist.has(label.toLowerCase());
       list.push({
         puuid,
+        jid: onlineEntry?.jid || cached?.jid || null,
         gameName,
         tagLine,
         label,
@@ -1032,17 +1224,88 @@ function MainScreen() {
     [selfIconId],
   );
 
+  const friendsByPuuid = useMemo(() => {
+    const map = new Map();
+    for (const f of allFriends) map.set(f.puuid, f);
+    return map;
+  }, [allFriends]);
+
+  const onlineFriendsList = useMemo(
+    () => allFriends.filter((f) => f.online),
+    [allFriends],
+  );
+
+  const totalUnread = useMemo(
+    () => Object.values(unreadByPuuid).reduce((acc, n) => acc + (Number(n) || 0), 0),
+    [unreadByPuuid],
+  );
+
+  const chatInboxList = useMemo(() => {
+    const rows = [];
+    for (const [puuid, msgs] of Object.entries(chatThreads)) {
+      if (!Array.isArray(msgs) || msgs.length === 0) continue;
+      const lastMsg = msgs[msgs.length - 1];
+      const friend = friendsByPuuid.get(puuid);
+      const cached = nameMap.get(puuid);
+      const peer = friend || {
+        puuid,
+        jid: lastMsg?.peerJid || cached?.jid || null,
+        gameName: cached?.gameName || puuid.slice(0, 8),
+        tagLine: cached?.tagLine || "",
+        label: cached?.gameName
+          ? cached.tagLine
+            ? `${cached.gameName}#${cached.tagLine}`
+            : cached.gameName
+          : puuid.slice(0, 8),
+        avatarUrl: cached?.iconId ? champMapRef.current.profileIconUrl(cached.iconId) : null,
+        online: false,
+        state: null,
+        summary: null,
+      };
+      rows.push({
+        puuid,
+        peer,
+        lastMsg,
+        unread: unreadByPuuid[puuid] || 0,
+      });
+    }
+    rows.sort((a, b) => (b.lastMsg?.ts || 0) - (a.lastMsg?.ts || 0));
+    return rows;
+  }, [chatThreads, friendsByPuuid, nameMap, unreadByPuuid]);
+
+  const activeChatPeer = useMemo(() => {
+    if (!activeChatPuuid) return null;
+    const friend = friendsByPuuid.get(activeChatPuuid);
+    if (friend) return friend;
+    const cached = nameMap.get(activeChatPuuid);
+    const msgs = chatThreads[activeChatPuuid];
+    const lastJid = Array.isArray(msgs) && msgs.length > 0 ? msgs[msgs.length - 1]?.peerJid : null;
+    return {
+      puuid: activeChatPuuid,
+      jid: cached?.jid || lastJid || null,
+      gameName: cached?.gameName || activeChatPuuid.slice(0, 8),
+      tagLine: cached?.tagLine || "",
+      label: cached?.gameName || activeChatPuuid.slice(0, 8),
+      avatarUrl: cached?.iconId ? champMapRef.current.profileIconUrl(cached.iconId) : null,
+      online: false,
+      state: null,
+      summary: null,
+    };
+  }, [activeChatPuuid, chatThreads, friendsByPuuid, nameMap]);
+
   const renderFriendItem = useCallback(
     ({ item }) => (
       <FriendRow
         friend={item}
         theme={theme}
         nowMinute={nowMinute}
+        unreadCount={unreadByPuuid[item.puuid] || 0}
         onToggleWatch={handleToggleWatch}
         onOpenHistory={handleOpenFriendHistory}
+        onOpenChat={handleOpenChat}
       />
     ),
-    [handleOpenFriendHistory, handleToggleWatch, nowMinute, theme],
+    [handleOpenChat, handleOpenFriendHistory, handleToggleWatch, nowMinute, theme, unreadByPuuid],
   );
 
   const renderEventItem = useCallback(
@@ -1224,9 +1487,18 @@ function MainScreen() {
           </ChamferCard>
         </View>
 
-        {/* Live Floating Toast */}
+        {/* Live Floating Toast (tappable for incoming chat messages!) */}
         {toast ? (
-          <View style={styles.toastWrap}>
+          <TouchableOpacity
+            activeOpacity={toast.onPress ? 0.8 : 1}
+            disabled={!toast.onPress}
+            onPress={() => {
+              const fn = toast.onPress;
+              setToast(null);
+              if (fn) fn();
+            }}
+            style={styles.toastWrap}
+          >
             <ChamferCard
               chamfer={9}
               fillTop={theme.surfaceSolid}
@@ -1266,8 +1538,11 @@ function MainScreen() {
               <Text style={styles.toastText} numberOfLines={2}>
                 {toast.text}
               </Text>
+              {toast.onPress ? (
+                <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+              ) : null}
             </ChamferCard>
-          </View>
+          </TouchableOpacity>
         ) : null}
 
         {/* Friends Search Bar kept OUTSIDE FlatList so keyboard stays rock-solid while typing! */}
@@ -1373,6 +1648,16 @@ function MainScreen() {
               </ChamferCard>
             }
           />
+        ) : activeTab === "chat" ? (
+          /* TAB 3: DIRECT RIOT XMPP FRIEND CHAT INBOX */
+          <ChatInboxTab
+            threads={chatInboxList}
+            onlineFriends={onlineFriendsList}
+            totalUnread={totalUnread}
+            theme={theme}
+            bottomPadding={listBottomPadding}
+            onOpenChat={handleOpenChat}
+          />
         ) : activeTab === "feed" ? (
           /* TAB 3: LIVE REAL-TIME ACTIVITY TIMELINE */
           <FlatList
@@ -1438,7 +1723,7 @@ function MainScreen() {
         )}
       </SafeAreaView>
 
-      {/* Floating 45° Chamfered Bottom Hextech Dock (4 Tabs including CÀI ĐẶT!) */}
+      {/* Floating 45° Chamfered Bottom Hextech Dock (5 Tabs including CHAT & CÀI ĐẶT!) */}
       <View style={[styles.dockWrap, { bottom: dockBottomOffset }]}>
         <ChamferCard
           chamfer={12}
@@ -1451,9 +1736,10 @@ function MainScreen() {
           contentStyle={styles.dockRow}
         >
           {[
-            { id: "radar", label: "TỔNG QUAN", icon: "grid", badge: counts.online },
+            { id: "radar", label: "RADAR", icon: "grid", badge: counts.online },
             { id: "friends", label: "BẠN BÈ", icon: "people", badge: 0 },
-            { id: "feed", label: "HOẠT ĐỘNG", icon: "pulse", badge: events.length },
+            { id: "chat", label: "CHAT", icon: "chatbubbles", badge: totalUnread },
+            { id: "feed", label: "SỰ KIỆN", icon: "pulse", badge: events.length },
             { id: "settings", label: "CÀI ĐẶT", icon: "color-palette", badge: 0 },
           ].map((item) => {
             const active = activeTab === item.id;
@@ -1468,7 +1754,7 @@ function MainScreen() {
                 }}
                 style={[
                   styles.dockItem,
-                  active && { backgroundColor: theme.primarySoft, marginVertical: 4, marginHorizontal: 4 },
+                  active && { backgroundColor: theme.primarySoft, marginVertical: 4, marginHorizontal: 3 },
                 ]}
                 activeOpacity={0.75}
               >
@@ -1485,7 +1771,14 @@ function MainScreen() {
                     <View
                       style={[
                         styles.dockBadge,
-                        { backgroundColor: item.id === "radar" ? "#10B981" : theme.primary },
+                        {
+                          backgroundColor:
+                            item.id === "chat"
+                              ? "#F43F5E"
+                              : item.id === "radar"
+                                ? "#10B981"
+                                : theme.primary,
+                        },
                       ]}
                     >
                       <Text style={styles.dockBadgeText}>
@@ -1528,7 +1821,23 @@ function MainScreen() {
         error={historyError}
         theme={theme}
         onRefresh={handleRefreshHistory}
+        onOpenChat={handleOpenChat}
         onClose={handleCloseHistory}
+      />
+
+      <ChatModal
+        visible={Boolean(activeChatPeer)}
+        peer={activeChatPeer}
+        messages={activeChatPuuid ? chatThreads[activeChatPuuid] || [] : []}
+        connected={status === "connected"}
+        loadingArchive={loadingArchive}
+        theme={theme}
+        onSend={handleSendMessage}
+        onOpenHistory={(peer) => {
+          handleCloseChat();
+          handleOpenFriendHistory(peer);
+        }}
+        onClose={handleCloseChat}
       />
     </View>
   );

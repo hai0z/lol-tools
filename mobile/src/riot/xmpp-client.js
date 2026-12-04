@@ -195,15 +195,88 @@ export function decodePresencePayload(rawP) {
   return null;
 }
 
+function parseRiotTimestamp(raw) {
+  if (!raw || typeof raw !== "string") return Date.now();
+  const s = raw.trim();
+  if (!s) return Date.now();
+  // Riot often sends "2026-12-04 03:50:00.123" (UTC without T/Z) or ISO-8601
+  let iso = s;
+  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}/.test(s)) {
+    iso = s.replace(/\s+/, "T");
+    if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(iso)) iso += "Z";
+  }
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : Date.now();
+}
+
+export function parseMessageStanza(s, selfPuuid = null) {
+  if (!s || typeof s !== "string" || !s.startsWith("<message")) return null;
+  const openEnd = s.indexOf(">");
+  if (openEnd < 0) return null;
+  const openTag = s.slice(0, openEnd + 1);
+
+  const type = (attr(openTag, "type") || "chat").toLowerCase();
+  if (type === "error" || type === "groupchat") return null;
+
+  const bodyMatch = s.match(/<body\b[^>]*>([\s\S]*?)<\/body>/);
+  if (!bodyMatch) return null;
+  const body = unescapeXml(bodyMatch[1]);
+  if (!body || !body.trim()) return null;
+
+  const from = attr(openTag, "from") || "";
+  const to = attr(openTag, "to") || "";
+  const fromBare = from.split("/")[0];
+  const toBare = to.split("/")[0];
+  const fromPuuid = fromBare.split("@")[0];
+  const toPuuid = toBare.split("@")[0];
+  if (!fromPuuid && !toPuuid) return null;
+
+  const isOut = Boolean(selfPuuid && fromPuuid === selfPuuid && toPuuid && toPuuid !== selfPuuid);
+  const peerPuuid = isOut ? toPuuid : fromPuuid;
+  const peerJid = isOut ? toBare : fromBare;
+  if (!peerPuuid) return null;
+
+  const delayMatch = s.match(/<delay\b[^>]*>/);
+  const rawStamp =
+    attr(openTag, "stamp") ||
+    (delayMatch ? attr(delayMatch[0], "stamp") : null) ||
+    null;
+
+  const id =
+    attr(openTag, "id") ||
+    `${peerPuuid}_${isOut ? "out" : "in"}_${parseRiotTimestamp(rawStamp)}_${body.length}`;
+
+  return {
+    id,
+    peerPuuid,
+    peerJid,
+    from: fromBare,
+    to: toBare,
+    direction: isOut ? "out" : "in",
+    body,
+    ts: parseRiotTimestamp(rawStamp),
+  };
+}
+
 // Standalone React Native Riot XMPP Client over native iOS TLS (react-native-tcp-socket).
 // - Uses FIFO handshake queues so iOS GCDAsyncSocket coalescing <stream:stream> and
 //   <stream:features> into a single TCP chunk NEVER drops <stream:features>!
 // - Always advertises <presence><show>offline</show></presence> (100% stealth).
 export class MobileRiotXmppClient {
-  constructor({ accessToken, pasToken, onPresence, onReady, onClose, onError, onSelfPlayingElsewhere }) {
+  constructor({
+    accessToken,
+    pasToken,
+    onPresence,
+    onMessage,
+    onReady,
+    onClose,
+    onError,
+    onSelfPlayingElsewhere,
+  }) {
     this.accessToken = accessToken;
     this.pasToken = pasToken;
     this.onPresence = onPresence || (() => {});
+    this.onMessage = onMessage || (() => {});
     this.onReady = onReady || (() => {});
     this.onClose = onClose || (() => {});
     this.onError = onError || (() => {});
@@ -520,6 +593,13 @@ export class MobileRiotXmppClient {
       }
       return;
     }
+    if (s.startsWith("<message")) {
+      const parsed = parseMessageStanza(s, this.puuid);
+      if (parsed) {
+        this.onMessage(parsed);
+      }
+      return;
+    }
     if (s.startsWith("<presence")) {
       const parsed = this._parsePresence(s);
       // VAN 185 safety check: detect if YOUR OWN account is running LoL on PC!
@@ -642,12 +722,69 @@ export class MobileRiotXmppClient {
 
       items.push({
         puuid,
+        jid: jid ? jid.split("/")[0] : `${puuid}@${this.serverDomain}`,
         gameName,
         tagLine,
         label: tagLine ? `${gameName}#${tagLine}` : gameName,
       });
     }
     return items;
+  }
+
+  sendMessage(toJidOrPuuid, rawText) {
+    const body = String(rawText || "").trim();
+    if (!body) throw new Error("Nội dung tin nhắn trống");
+    if (!this.socket || this.closed) {
+      throw new Error("Chưa kết nối Riot XMPP để gửi tin nhắn");
+    }
+    const rawTarget = String(toJidOrPuuid || "").trim();
+    if (!rawTarget) throw new Error("Thiếu địa chỉ người nhận");
+    const bareJid = rawTarget.includes("@")
+      ? rawTarget.split("/")[0]
+      : `${rawTarget}@${this.serverDomain}`;
+    const peerPuuid = bareJid.split("@")[0];
+    const id = `msg_${Date.now()}_${this.iqCounter++}`;
+
+    this._writeRaw(
+      `<message id="${id}" to="${xmlEscape(bareJid)}" type="chat"><body>${xmlEscape(body)}</body></message>`,
+    );
+
+    return {
+      id,
+      peerPuuid,
+      peerJid: bareJid,
+      from: this.jid || (this.puuid ? `${this.puuid}@${this.serverDomain}` : ""),
+      to: bareJid,
+      direction: "out",
+      body,
+      ts: Date.now(),
+    };
+  }
+
+  async fetchArchive(peerJidOrPuuid) {
+    if (!this.socket || this.closed || !peerJidOrPuuid) return [];
+    const rawTarget = String(peerJidOrPuuid).trim();
+    const bareJid = rawTarget.includes("@")
+      ? rawTarget.split("/")[0]
+      : `${rawTarget}@${this.serverDomain}`;
+    const id = `arch_${this.iqCounter++}`;
+    try {
+      const promise = this._expectIqResult(id);
+      this._writeRaw(
+        `<iq id="${id}" type="get"><query xmlns="jabber:iq:riotgames:archive" with="${xmlEscape(bareJid)}"/></iq>`,
+      );
+      const res = await promise;
+      const messages = [];
+      const msgRe = /<message\b[\s\S]*?<\/message>/g;
+      let m;
+      while ((m = msgRe.exec(res)) !== null) {
+        const parsed = parseMessageStanza(m[0], this.puuid);
+        if (parsed) messages.push(parsed);
+      }
+      return messages;
+    } catch {
+      return [];
+    }
   }
 
   close() {

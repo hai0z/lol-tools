@@ -225,6 +225,7 @@ export const MatchHistoryModal = React.memo(function MatchHistoryModal({
   error,
   theme,
   onRefresh,
+  onOpenChat,
   onClose,
 }) {
   const [queueFilter, setQueueFilter] = useState("all"); // "all" | "ranked" | "aram" | "other"
@@ -313,6 +314,15 @@ export const MatchHistoryModal = React.memo(function MatchHistoryModal({
             </View>
 
             <View style={styles.headerActions}>
+              {onOpenChat && player && !player.isSelf ? (
+                <TouchableOpacity
+                  onPress={() => onOpenChat(player)}
+                  style={[styles.iconBtn, { borderColor: theme.borderSubtle }]}
+                  hitSlop={6}
+                >
+                  <Ionicons name="chatbubble-ellipses-outline" size={16} color={theme.primary} />
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 onPress={onRefresh}
                 style={[styles.iconBtn, { borderColor: theme.borderSubtle }]}

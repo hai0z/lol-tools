@@ -5,6 +5,7 @@ const KEYS = {
   NAMECACHE: "lol_mobile_namecache_v1",
   SETTINGS: "lol_mobile_settings_v1",
   SESSION: "lol_mobile_session_v1",
+  CHATS: "lol_mobile_chats_v1",
 };
 
 export const DEFAULT_SETTINGS = {
@@ -83,5 +84,29 @@ export async function saveSessionTokens(session) {
 export async function clearSessionTokens() {
   try {
     await AsyncStorage.removeItem(KEYS.SESSION);
+  } catch {}
+}
+
+export async function loadChatHistory() {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.CHATS);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveChatHistory(threads) {
+  try {
+    if (!threads || typeof threads !== "object") return;
+    // Keep 40 most recent conversations, up to 80 messages per thread
+    const entries = Object.entries(threads)
+      .filter(([, arr]) => Array.isArray(arr) && arr.length > 0)
+      .map(([puuid, arr]) => [puuid, arr.slice(-80)])
+      .sort((a, b) => (b[1][b[1].length - 1]?.ts || 0) - (a[1][a[1].length - 1]?.ts || 0))
+      .slice(0, 40);
+    await AsyncStorage.setItem(KEYS.CHATS, JSON.stringify(Object.fromEntries(entries)));
   } catch {}
 }

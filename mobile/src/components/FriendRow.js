@@ -42,13 +42,15 @@ const STATUS_META = {
 };
 
 // 120 FPS Ultra-fast Memoized Esports Friend Card (ZERO SVG, ZERO LinearGradient per row!).
-// Tap row to view friend's Match History; tap ★ to toggle Watchlist.
+// Tap row to view friend's Match History; tap chat button to message; tap ★ to toggle Watchlist.
 export const FriendRow = React.memo(function FriendRow({
   friend,
   theme,
   nowMinute,
+  unreadCount = 0,
   onToggleWatch,
   onOpenHistory,
+  onOpenChat,
 }) {
   const stKey = friend.online ? friend.state || "chat" : "offline";
   const st = STATUS_META[stKey] || STATUS_META.offline;
@@ -178,17 +180,36 @@ export const FriendRow = React.memo(function FriendRow({
           </SlantedPill>
 
           <View style={styles.rightSubRow}>
-            <View style={styles.histHint}>
-              <Ionicons name="time-outline" size={11} color="#64748B" />
-              <Text style={styles.histHintText}>LSĐ</Text>
-            </View>
+            <TouchableOpacity
+              onPress={() => onOpenChat?.(friend)}
+              style={[
+                styles.chatBtn,
+                unreadCount > 0 && {
+                  backgroundColor: theme.primarySoft,
+                  borderColor: theme.primary,
+                },
+              ]}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              activeOpacity={0.72}
+            >
+              <Ionicons
+                name={unreadCount > 0 ? "chatbubble-ellipses" : "chatbubble-ellipses-outline"}
+                size={13}
+                color={unreadCount > 0 ? theme.primary : "#94A3B8"}
+              />
+              {unreadCount > 0 ? (
+                <Text style={[styles.chatUnreadText, { color: theme.primary }]}>
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </Text>
+              ) : null}
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => onToggleWatch(friend)}
               style={[
                 styles.starBtn,
                 friend.watched && styles.starBtnActive,
               ]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
               activeOpacity={0.72}
             >
               <Ionicons
@@ -309,21 +330,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-  histHint: {
+  chatBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 3,
-    paddingHorizontal: 5,
-    paddingVertical: 3,
+    minWidth: 28,
+    height: 24,
+    paddingHorizontal: 6,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(0,0,0,0.24)",
+    borderColor: "rgba(255,255,255,0.09)",
+    backgroundColor: "rgba(0,0,0,0.28)",
   },
-  histHintText: {
-    fontFamily: FONTS.mono,
-    color: "#64748B",
-    fontSize: 8.5,
-    letterSpacing: 0.4,
+  chatUnreadText: {
+    fontFamily: FONTS.monoBold,
+    fontSize: 9.5,
   },
   pillInner: {
     paddingHorizontal: 8,

@@ -69,6 +69,145 @@ export function formatRelativeTime(ts) {
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+export function formatMatchStartTime(ts) {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const d = new Date(n);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (sameDay) return `${hh}:${mm}`;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  return `${hh}:${mm} ${dd}/${mo}`;
+}
+
+export function formatCompactDamage(n) {
+  const v = Number(n || 0);
+  if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+  return String(Math.round(v));
+}
+
+function aggregateBucket(list) {
+  const nonRemake = list.filter((m) => !m.isRemake);
+  const src = nonRemake.length > 0 ? nonRemake : list;
+  const games = src.length;
+  if (games === 0) {
+    return {
+      games: 0,
+      wins: 0,
+      losses: 0,
+      winRate: 0,
+      kdaRatio: 0,
+      avgKills: 0,
+      avgDeaths: 0,
+      avgAssists: 0,
+      avgDamage: 0,
+      avgDamageText: "0",
+      topChamp: null,
+      streak: null,
+      history: [],
+    };
+  }
+
+  let wins = 0;
+  let sumK = 0;
+  let sumD = 0;
+  let sumA = 0;
+  let sumDmg = 0;
+  const champStats = new Map();
+
+  for (const m of src) {
+    if (m.win) wins++;
+    sumK += Number(m.kills || 0);
+    sumD += Number(m.deaths || 0);
+    sumA += Number(m.assists || 0);
+    sumDmg += Number(m.damage || 0);
+
+    const key = m.champion || "?";
+    const cur = champStats.get(key) || {
+      name: key,
+      icon: m.championIcon || null,
+      games: 0,
+      wins: 0,
+    };
+    cur.games += 1;
+    if (m.win) cur.wins += 1;
+    if (!cur.icon && m.championIcon) cur.icon = m.championIcon;
+    champStats.set(key, cur);
+  }
+
+  const losses = games - wins;
+  const avgKills = sumK / games;
+  const avgDeaths = sumD / games;
+  const avgAssists = sumA / games;
+  const kdaRatio = sumD === 0 ? sumK + sumA : (sumK + sumA) / sumD;
+  const avgDamage = sumDmg / games;
+
+  let topChamp = null;
+  for (const c of champStats.values()) {
+    if (!topChamp || c.games > topChamp.games || (c.games === topChamp.games && c.wins > topChamp.wins)) {
+      topChamp = c;
+    }
+  }
+
+  let streak = null;
+  if (src.length >= 2) {
+    const firstWin = Boolean(src[0].win);
+    let count = 0;
+    for (const m of src) {
+      if (Boolean(m.win) === firstWin) count++;
+      else break;
+    }
+    if (count >= 2) {
+      streak = { type: firstWin ? "win" : "loss", count };
+    }
+  }
+
+  return {
+    games,
+    wins,
+    losses,
+    winRate: Math.round((wins / games) * 100),
+    kdaRatio,
+    avgKills,
+    avgDeaths,
+    avgAssists,
+    avgDamage,
+    avgDamageText: formatCompactDamage(avgDamage),
+    topChamp,
+    streak,
+    history: list.slice(0, 10).map((m) => ({
+      matchId: m.matchId,
+      win: Boolean(m.win),
+      isRemake: Boolean(m.isRemake),
+      champion: m.champion,
+    })),
+  };
+}
+
+export function computeSelfSpotlightStats(matches) {
+  const arr = Array.isArray(matches) ? matches : [];
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const midnightMs = startOfToday.getTime();
+
+  const todayMatches = arr.filter((m) => {
+    const t = m.startTimestamp || m.timestamp || 0;
+    return t >= midnightMs;
+  });
+
+  return {
+    ready: true,
+    today: aggregateBucket(todayMatches),
+    recent: aggregateBucket(arr.slice(0, 10)),
+  };
+}
+
 export function normalizeMatchSummary(entry, targetPuuid, champMap) {
   const j = entry?.json || {};
   const participants = Array.isArray(j.participants) ? j.participants : [];
@@ -131,9 +270,18 @@ export function normalizeMatchSummary(entry, targetPuuid, champMap) {
           ? "TRIPLE"
           : null;
 
+  const endTimestamp = Number(j.gameEndTimestamp || j.gameCreation || entry?.metadata?.timestamp || 0);
+  const startTimestamp = Number(
+    j.gameStartTimestamp ||
+      j.gameCreation ||
+      (endTimestamp > 0 && duration > 0 ? endTimestamp - duration * 1000 : endTimestamp) ||
+      0,
+  );
+
   return {
     matchId: entry?.metadata?.match_id || String(j.gameId || Math.random()),
-    timestamp: Number(j.gameEndTimestamp || j.gameCreation || entry?.metadata?.timestamp || 0),
+    timestamp: endTimestamp,
+    startTimestamp,
     duration,
     queueId: j.queueId || null,
     queueLabel: qLabel,

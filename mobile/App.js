@@ -33,7 +33,7 @@ import {
 } from "./src/riot/rso";
 import { ChampionMap } from "./src/riot/champions";
 import { isInGame, summarizeIngameQueues, summarizePresence } from "./src/riot/presence";
-import { fetchMatchHistoryByPuuid } from "./src/riot/matchhistory";
+import { computeSelfSpotlightStats, fetchMatchHistoryByPuuid } from "./src/riot/matchhistory";
 import { MobileRiotXmppClient, isNativeTlsAvailable } from "./src/riot/xmpp-client";
 import {
   DEFAULT_SETTINGS,
@@ -131,6 +131,7 @@ function MainScreen() {
   const [selfAccount, setSelfAccount] = useState(null);
   const [selfIconId, setSelfIconId] = useState(null);
   const [selfLevel, setSelfLevel] = useState(null);
+  const [selfStats, setSelfStats] = useState(null);
   const [loginVisible, setLoginVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [reauthAttempt, setReauthAttempt] = useState(0);
@@ -347,9 +348,18 @@ function MainScreen() {
         entitlementsToken,
         pasToken: sess.pasToken,
         puuid,
-        count: 1,
+        count: 15,
         champMap: champMapRef.current,
       });
+      if (Array.isArray(res.matches)) {
+        setSelfStats(computeSelfSpotlightStats(res.matches));
+        matchCacheRef.current.set(puuid, {
+          ts: Date.now(),
+          matches: res.matches,
+          profileIcon: res.profileIcon,
+          summonerLevel: res.summonerLevel,
+        });
+      }
       if (res.profileIcon) {
         setSelfIconId(res.profileIcon);
         if (tokensRef.current) {
@@ -403,6 +413,9 @@ function MainScreen() {
 
         matchCacheRef.current.set(player.puuid, { ts: Date.now(), ...res });
         setHistoryMatches(res.matches);
+        if (selfPuuidRef.current && player.puuid === selfPuuidRef.current) {
+          setSelfStats(computeSelfSpotlightStats(res.matches));
+        }
 
         // Enrich player header + backfill missing avatar into nameMap / selfIconId!
         const freshAvatarUrl = res.profileIcon
@@ -1029,6 +1042,7 @@ function MainScreen() {
     setSelfAccount(null);
     setSelfIconId(null);
     setSelfLevel(null);
+    setSelfStats(null);
     setActiveChatPuuid(null);
     setUnreadByPuuid({});
     archiveFetchedRef.current.clear();
@@ -1323,6 +1337,7 @@ function MainScreen() {
           selfAccount={selfAccount}
           selfAvatarUrl={selfAvatarUrl}
           selfLevel={selfLevel}
+          selfStats={selfStats}
           status={status}
           statusNote={statusNote}
           onCycleChampion={handleCycleChampion}
@@ -1391,6 +1406,7 @@ function MainScreen() {
       selfAccount,
       selfAvatarUrl,
       selfLevel,
+      selfStats,
       status,
       statusNote,
       theme,
@@ -1402,7 +1418,7 @@ function MainScreen() {
       <StatusBar style="light" />
 
       {/* Memoized Full-bleed Runeterra Splash Backdrop (0 re-renders on scroll/XMPP!) */}
-      <HextechBackdrop theme={theme} splashUrl={activeChamp.splash} />
+      <HextechBackdrop theme={theme} />
 
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         {/* Floating 45° Chamfered Hextech Topbar */}

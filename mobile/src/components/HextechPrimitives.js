@@ -6,43 +6,23 @@ import { FONTS } from "../theme/typography";
 // 100% Native GPU-accelerated Desktop V2 Hextech UI Primitives.
 // ZERO <Svg>, ZERO <ClipPath>, ZERO onLayout->setState thrashing -> locked 60/120 FPS on iOS!
 
-// Full-screen Desktop V2 Runeterra Champion Splash backdrop + Dual Region Aurora + Scrim.
-// Anchors the 16:9 splash naturally near the top (no 2.2x portrait stretch!) fading smoothly to bgDeep.
-export const HextechBackdrop = React.memo(function HextechBackdrop({ theme, splashUrl }) {
+// Full-screen clean Runeterra Atmospheric Backdrop (NO muddy duplicate splash art behind Topbar!).
+export const HextechBackdrop = React.memo(function HextechBackdrop({ theme }) {
   return (
     <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: theme.bgDeep }]} />
 
-      <View style={styles.backdropArtWrap}>
-        <Image
-          source={{ uri: splashUrl }}
-          resizeMode="cover"
-          style={styles.backdropArtImg}
-          fadeDuration={0}
-        />
-        <LinearGradient
-          colors={[
-            `${theme.bgDeep}60`,
-            `${theme.bg}A8`,
-            `${theme.bgDeep}EB`,
-            theme.bgDeep,
-          ]}
-          locations={[0, 0.42, 0.80, 1]}
-          style={StyleSheet.absoluteFillObject}
-        />
-      </View>
-
-      {/* Top-left & Top-right Region Ambient Aurora (pure native GPU LinearGradients) */}
+      {/* Subtle Region Ambient Aurora (pure native GPU LinearGradients, crisp dark contrast) */}
       <LinearGradient
         colors={[theme.primarySoft, "transparent"]}
-        start={{ x: 0.08, y: 0 }}
-        end={{ x: 0.72, y: 0.55 }}
+        start={{ x: 0.05, y: 0 }}
+        end={{ x: 0.72, y: 0.42 }}
         style={styles.auroraTop}
       />
       <LinearGradient
-        colors={[`${theme.accent}22`, "transparent"]}
-        start={{ x: 0.95, y: 0 }}
-        end={{ x: 0.35, y: 0.45 }}
+        colors={[`${theme.accent}1A`, "transparent"]}
+        start={{ x: 0.96, y: 0 }}
+        end={{ x: 0.35, y: 0.38 }}
         style={styles.auroraTop}
       />
     </View>
@@ -50,22 +30,19 @@ export const HextechBackdrop = React.memo(function HextechBackdrop({ theme, spla
 });
 
 // Pure GPU Angular Hextech Obsidian Glass Panel:
-// - Crisp 1px obsidian perimeter border + top 2px glowing gradient beam
-// - Signature 45° diagonal bevel accent at top-right + Hextech L-bracket accents
-// - Optional 3px left laser status bar
+// - Crisp 1px perimeter border + clean rounded-tactical corners (ZERO jagged rotated corner masks!)
+// - Top 2px glowing gradient beam + optional 3px left laser status bar + flush Hextech L-brackets
 // - ZERO onLayout, ZERO useState, ZERO SVG -> 120 FPS even inside 200-row FlatLists!
 export function ChamferCard({
   children,
   style,
   contentStyle,
-  chamfer = 12,
   fillTop = "rgba(18, 26, 44, 0.80)",
   fillBottom = "rgba(8, 13, 24, 0.88)",
   borderColor = "rgba(148, 185, 255, 0.24)",
   topBeamColors = null,
   leftBarColor = null,
   cornerAccentColor = null,
-  bevelBg = null,
 }) {
   return (
     <View
@@ -93,7 +70,7 @@ export function ChamferCard({
           colors={[topBeamColors[0], topBeamColors[1] || topBeamColors[0], "transparent"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={[styles.topBeam, { right: bevelBg ? chamfer : 0 }]}
+          style={styles.topBeam}
           pointerEvents="none"
         />
       ) : null}
@@ -103,30 +80,12 @@ export function ChamferCard({
         <View style={[styles.leftBar, { backgroundColor: leftBarColor }]} pointerEvents="none" />
       ) : null}
 
-      {/* Optional crisp Hextech corner brackets */}
+      {/* Optional crisp Hextech L-brackets flush with outer border */}
       {cornerAccentColor ? (
         <>
           <View style={[styles.bracketTL, { borderColor: cornerAccentColor }]} pointerEvents="none" />
           <View style={[styles.bracketBR, { borderColor: cornerAccentColor }]} pointerEvents="none" />
         </>
-      ) : null}
-
-      {/* Pure-GPU 45° Top-Right Bevel Notch (uses 1 rotated native View, 0 SVG!) */}
-      {bevelBg && chamfer >= 8 ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.bevelMask,
-            {
-              width: chamfer * 1.5,
-              height: chamfer * 1.5,
-              top: -(chamfer * 0.75),
-              right: -(chamfer * 0.75),
-              backgroundColor: bevelBg,
-              borderBottomColor: borderColor,
-            },
-          ]}
-        />
       ) : null}
 
       <View style={[styles.cardInner, contentStyle]}>{children}</View>
@@ -267,32 +226,17 @@ export function HexSwatch({ size = 9, color }) {
 }
 
 const styles = StyleSheet.create({
-  backdropArtWrap: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 310,
-    overflow: "hidden",
-  },
-  backdropArtImg: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 270,
-    opacity: 0.36,
-  },
   auroraTop: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    height: "46%",
+    height: "42%",
   },
   cardRoot: {
     position: "relative",
     borderWidth: 1,
+    borderRadius: 6,
     overflow: "hidden",
   },
   cardInner: {
@@ -305,13 +249,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: "rgba(255,255,255,0.10)",
+    backgroundColor: "rgba(255,255,255,0.09)",
     zIndex: 2,
   },
   topBeam: {
     position: "absolute",
     top: 0,
     left: 0,
+    right: 0,
     height: 2,
     zIndex: 3,
   },
@@ -327,27 +272,23 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: 0,
-    width: 8,
-    height: 8,
+    width: 9,
+    height: 9,
     borderTopWidth: 2,
     borderLeftWidth: 2,
+    borderTopLeftRadius: 5,
     zIndex: 4,
   },
   bracketBR: {
     position: "absolute",
     bottom: 0,
     right: 0,
-    width: 8,
-    height: 8,
+    width: 9,
+    height: 9,
     borderBottomWidth: 2,
     borderRightWidth: 2,
+    borderBottomRightRadius: 5,
     zIndex: 4,
-  },
-  bevelMask: {
-    position: "absolute",
-    borderBottomWidth: 1,
-    transform: [{ rotate: "45deg" }],
-    zIndex: 5,
   },
   slantedOuter: {
     alignSelf: "flex-start",

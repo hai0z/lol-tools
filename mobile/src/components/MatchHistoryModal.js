@@ -12,7 +12,11 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { FONTS } from "../theme/typography";
-import { formatMatchDuration, formatRelativeTime } from "../riot/matchhistory";
+import {
+  formatMatchDuration,
+  formatMatchStartTime,
+  formatRelativeTime,
+} from "../riot/matchhistory";
 import {
   ChamferCard,
   ChamferPortrait,
@@ -76,7 +80,10 @@ const MatchCard = React.memo(function MatchCard({ match, theme, expanded, onTogg
           </View>
           <View style={styles.matchTopRight}>
             <Text style={styles.timeMeta}>
-              {formatMatchDuration(match.duration)} · {formatRelativeTime(match.timestamp)}
+              {formatMatchStartTime(match.startTimestamp || match.timestamp)
+                ? `${formatMatchStartTime(match.startTimestamp || match.timestamp)} · `
+                : ""}
+              {formatMatchDuration(match.duration)}
             </Text>
             <Ionicons
               name={expanded ? "chevron-up" : "chevron-down"}
@@ -154,6 +161,8 @@ const MatchCard = React.memo(function MatchCard({ match, theme, expanded, onTogg
               <Image source={{ uri: match.trinket.icon }} style={styles.itemImg} fadeDuration={0} />
             ) : null}
           </View>
+          <View style={{ flex: 1 }} />
+          <Text style={styles.relTimeText}>{formatRelativeTime(match.timestamp)}</Text>
         </View>
       </TouchableOpacity>
 
@@ -802,6 +811,11 @@ const styles = StyleSheet.create({
   itemImg: {
     width: "100%",
     height: "100%",
+  },
+  relTimeText: {
+    fontFamily: FONTS.mono,
+    color: "#64748B",
+    fontSize: 10,
   },
   scoreboard: {
     borderTopWidth: 1,

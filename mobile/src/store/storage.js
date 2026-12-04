@@ -8,6 +8,17 @@ const KEYS = {
   CHATS: "lol_mobile_chats_v1",
 };
 
+export const DEFAULT_WATCHLIST = [
+  "daongoclin#7375",
+  "diệp thiếu dương#1005",
+  "lucna#ying",
+  "minor in d#ntm02",
+  "mỳ tôm 3 miền#1111",
+  "nocturnal animal#anima",
+  "shin yuna#mochi",
+  "vạn sự tùy viên#4444",
+];
+
 export const DEFAULT_SETTINGS = {
   themeId: "demacia",
   regionChamps: {},
@@ -18,10 +29,15 @@ export const DEFAULT_SETTINGS = {
 export async function loadWatchlist() {
   try {
     const raw = await AsyncStorage.getItem(KEYS.WATCHLIST);
-    const arr = raw ? JSON.parse(raw) : [];
+    if (raw === null) {
+      const seeded = new Set(DEFAULT_WATCHLIST);
+      saveWatchlist(seeded);
+      return seeded;
+    }
+    const arr = JSON.parse(raw);
     return new Set(Array.isArray(arr) ? arr.map((x) => String(x).toLowerCase()) : []);
   } catch {
-    return new Set();
+    return new Set(DEFAULT_WATCHLIST);
   }
 }
 

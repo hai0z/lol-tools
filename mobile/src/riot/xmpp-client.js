@@ -2,7 +2,7 @@ import { Buffer } from "buffer";
 import { decodeJwtPayload } from "./rso.js";
 
 // Lazy-load react-native-tcp-socket so the app still renders a helpful Vietnamese
-// notice if someone opens it inside Expo Go instead of an iOS Dev / Preview Build.
+// notice if someone opens it inside Expo Go instead of an iOS native build.
 let TcpSocket = null;
 try {
   // eslint-disable-next-line global-require
@@ -196,8 +196,9 @@ export function decodePresencePayload(rawP) {
 }
 
 // Standalone React Native Riot XMPP Client over native iOS TLS (react-native-tcp-socket).
-// Always advertises <presence><show>offline</show></presence> so checking your phone
-// NEVER makes you appear online to friends!
+// - Uses FIFO handshake queues so iOS GCDAsyncSocket coalescing <stream:stream> and
+//   <stream:features> into a single TCP chunk NEVER drops <stream:features>!
+// - Always advertises <presence><show>offline</show></presence> (100% stealth).
 export class MobileRiotXmppClient {
   constructor({ accessToken, pasToken, onPresence, onReady, onClose, onError, onSelfPlayingElsewhere }) {
     this.accessToken = accessToken;
@@ -229,6 +230,12 @@ export class MobileRiotXmppClient {
     this.lastDataAt = 0;
     this._keepaliveTimer = null;
     this._pongTimer = null;
+
+    // Buffered FIFO queues + waiters prevent ANY async microtask race when
+    // iOS GCDAsyncSocket delivers multiple XML stanzas in one TCP read event!
+    this._queuedStreams = [];
+    this._queuedFeatures = [];
+    this._queuedAuths = [];
     this._pendingStreamHandler = null;
     this._pendingFeaturesHandler = null;
     this._pendingAuthHandler = null;
@@ -261,7 +268,7 @@ export class MobileRiotXmppClient {
         if (this.lastDataAt < sentAt) {
           this.close();
         }
-      }, 20_000);
+      }, 18_000);
     }, 45_000);
   }
 
@@ -276,11 +283,31 @@ export class MobileRiotXmppClient {
     }
   }
 
+  _rejectAllWaiters(err) {
+    for (const key of ["_pendingStreamHandler", "_pendingFeaturesHandler", "_pendingAuthHandler"]) {
+      const h = this[key];
+      if (h) {
+        clearTimeout(h.timer);
+        this[key] = null;
+        try {
+          h.reject(err);
+        } catch {}
+      }
+    }
+    for (const [id, entry] of this.iqHandlers.entries()) {
+      clearTimeout(entry.timer);
+      this.iqHandlers.delete(id);
+      try {
+        entry.reject(err);
+      } catch {}
+    }
+  }
+
   connect() {
     if (!isNativeTlsAvailable()) {
       return Promise.reject(
         new Error(
-          "Expo Go không hỗ trợ raw TLS socket (cổng 5223). Cần build bản iOS Dev/Preview qua EAS Build (xem mobile/README.md).",
+          "Expo Go không hỗ trợ raw TLS socket (cổng 5223). Cần cài file LoLTracker-unsigned.ipa.",
         ),
       );
     }
@@ -304,18 +331,25 @@ export class MobileRiotXmppClient {
       };
 
       const connectTimer = setTimeout(() => {
-        doneErr(new Error("Quá thời gian kết nối Riot XMPP (25s)"));
-      }, 25_000);
+        doneErr(new Error("Quá thời gian kết nối Riot XMPP (20s)"));
+      }, 20_000);
 
       const socket = TcpSocket.connectTLS(
         {
           host: this.host,
           port: XMPP_PORT,
           servername: this.host,
-          tlsCheckValidity: true,
+          rejectUnauthorized: true,
+          connectTimeout: 10_000,
         },
         () => {
           this.lastDataAt = Date.now();
+          try {
+            socket.setNoDelay(true);
+          } catch {}
+          try {
+            socket.setKeepAlive(true, 30_000);
+          } catch {}
           this._startHandshake().then(doneOk, doneErr);
         },
       );
@@ -329,13 +363,16 @@ export class MobileRiotXmppClient {
       socket.on("error", (err) => {
         const errorObj = err instanceof Error ? err : new Error(String(err || "Socket error"));
         this._stopKeepalive();
+        this._rejectAllWaiters(errorObj);
         doneErr(errorObj);
         if (!this.closed) this.onError(errorObj);
       });
 
       socket.on("close", () => {
+        const closeErr = new Error("Kết nối Riot XMPP đã đóng");
         this._stopKeepalive();
-        doneErr(new Error("Kết nối Riot XMPP đã đóng"));
+        this._rejectAllWaiters(closeErr);
+        doneErr(closeErr);
         if (!this.closed) {
           this.closed = true;
           this.onClose();
@@ -355,43 +392,59 @@ export class MobileRiotXmppClient {
     }
   }
 
-  _waitForOpenStream() {
+  _waitFromQueue(queueName, handlerKey, label, timeoutMs) {
+    const queue = this[queueName];
+    if (queue.length > 0) {
+      return Promise.resolve(queue.shift());
+    }
+    if (this.closed) {
+      return Promise.reject(new Error(`${label}: socket closed`));
+    }
     return new Promise((resolve, reject) => {
-      this._pendingStreamHandler = { resolve, reject };
-      setTimeout(() => {
-        if (this._pendingStreamHandler) {
-          this._pendingStreamHandler.reject(new Error("stream:stream timeout"));
-          this._pendingStreamHandler = null;
+      const timer = setTimeout(() => {
+        if (this[handlerKey] && this[handlerKey].timer === timer) {
+          this[handlerKey] = null;
+          reject(new Error(`${label} timeout`));
         }
-      }, 10_000);
+      }, timeoutMs);
+      this[handlerKey] = {
+        timer,
+        resolve: (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      };
     });
+  }
+
+  _pushToQueueOrResolve(queueName, handlerKey, stanza) {
+    const h = this[handlerKey];
+    if (h) {
+      this[handlerKey] = null;
+      h.resolve(stanza);
+    } else {
+      this[queueName].push(stanza);
+    }
+  }
+
+  _waitForOpenStream() {
+    return this._waitFromQueue("_queuedStreams", "_pendingStreamHandler", "stream:stream", 10_000);
   }
 
   _waitForFeatures() {
-    return new Promise((resolve, reject) => {
-      this._pendingFeaturesHandler = { resolve, reject };
-      setTimeout(() => {
-        if (this._pendingFeaturesHandler) {
-          this._pendingFeaturesHandler.reject(new Error("stream:features timeout"));
-          this._pendingFeaturesHandler = null;
-        }
-      }, 10_000);
-    });
+    return this._waitFromQueue("_queuedFeatures", "_pendingFeaturesHandler", "stream:features", 10_000);
   }
 
   _waitForAuthResult() {
-    return new Promise((resolve, reject) => {
-      this._pendingAuthHandler = { resolve, reject };
-      setTimeout(() => {
-        if (this._pendingAuthHandler) {
-          this._pendingAuthHandler.reject(new Error("XMPP auth timeout"));
-          this._pendingAuthHandler = null;
-        }
-      }, 15_000);
-    });
+    return this._waitFromQueue("_queuedAuths", "_pendingAuthHandler", "XMPP auth", 12_000);
   }
 
   async _startHandshake() {
+    // Round 1: open stream + receive <stream:stream> and <stream:features>
     this._writeRaw(
       `<?xml version="1.0"?><stream:stream to="${this.serverDomain}" version="1.0" xmlns="jabber:client" xmlns:stream="http://etherx.jabber.org/streams">`,
     );
@@ -402,21 +455,26 @@ export class MobileRiotXmppClient {
       throw new Error("Server Riot không hỗ trợ SASL X-Riot-RSO-PAS");
     }
 
+    // Round 2: SASL X-Riot-RSO-PAS authentication
     const authPayload = `<rso_token>${xmlEscape(this.accessToken)}</rso_token><pas_token>${xmlEscape(this.pasToken)}</pas_token>`;
     this._writeRaw(
       `<auth xmlns="urn:ietf:params:xml:ns:xmpp-sasl" mechanism="X-Riot-RSO-PAS">${authPayload}</auth>`,
     );
     const authResult = await this._waitForAuthResult();
     if (!authResult.startsWith("<success")) {
-      throw new Error("Xác thực Riot XMPP thất bại (token có thể đã hết hạn)");
+      const err = new Error("Xác thực Riot XMPP thất bại (token đã hết hạn)");
+      err.isAuthError = true;
+      throw err;
     }
 
+    // Round 3: re-open post-SASL stream + features
     this._writeRaw(
       `<?xml version="1.0"?><stream:stream to="${this.serverDomain}" version="1.0" xmlns="jabber:client" xmlns:stream="http://etherx.jabber.org/streams">`,
     );
     await this._waitForOpenStream();
     await this._waitForFeatures();
 
+    // Round 4: bind resource + establish session
     const bindId = `bind_${this.iqCounter++}`;
     const bindPromise = this._expectIqResult(bindId);
     this._writeRaw(`<iq id="${bindId}" type="set"><bind xmlns="urn:ietf:params:xml:ns:xmpp-bind"/></iq>`);
@@ -435,33 +493,30 @@ export class MobileRiotXmppClient {
   }
 
   _handleStanza(s) {
+    if (s.startsWith("<stream:error")) {
+      const err = new Error(`Riot stream error: ${s.slice(0, 140)}`);
+      this._rejectAllWaiters(err);
+      return;
+    }
     if (s.startsWith("<stream:stream")) {
-      if (this._pendingStreamHandler) {
-        this._pendingStreamHandler.resolve(s);
-        this._pendingStreamHandler = null;
-      }
+      this._pushToQueueOrResolve("_queuedStreams", "_pendingStreamHandler", s);
       return;
     }
     if (s.startsWith("<stream:features")) {
-      if (this._pendingFeaturesHandler) {
-        this._pendingFeaturesHandler.resolve(s);
-        this._pendingFeaturesHandler = null;
-      }
+      this._pushToQueueOrResolve("_queuedFeatures", "_pendingFeaturesHandler", s);
       return;
     }
     if (s.startsWith("<success") || s.startsWith("<failure")) {
-      if (this._pendingAuthHandler) {
-        this._pendingAuthHandler.resolve(s);
-        this._pendingAuthHandler = null;
-      }
+      this._pushToQueueOrResolve("_queuedAuths", "_pendingAuthHandler", s);
       return;
     }
     if (s.startsWith("<iq")) {
       const id = attr(s, "id");
       if (id && this.iqHandlers.has(id)) {
-        const handler = this.iqHandlers.get(id);
+        const entry = this.iqHandlers.get(id);
+        clearTimeout(entry.timer);
         this.iqHandlers.delete(id);
-        handler(s);
+        entry.handle(s);
       }
       return;
     }
@@ -487,12 +542,15 @@ export class MobileRiotXmppClient {
       const timer = setTimeout(() => {
         this.iqHandlers.delete(id);
         reject(new Error(`IQ ${id} timeout`));
-      }, 15_000);
-      this.iqHandlers.set(id, (xml) => {
-        clearTimeout(timer);
-        const type = attr(xml, "type");
-        if (type === "error") reject(new Error(`IQ ${id} error`));
-        else resolve(xml);
+      }, 12_000);
+      this.iqHandlers.set(id, {
+        timer,
+        reject,
+        handle: (xml) => {
+          const type = attr(xml, "type");
+          if (type === "error") reject(new Error(`IQ ${id} error`));
+          else resolve(xml);
+        },
       });
     });
   }
@@ -538,7 +596,6 @@ export class MobileRiotXmppClient {
     // Send stealth offline presence first so Riot activates presence streaming
     // WITHOUT ever making you appear Online to friends.
     this._writeRaw(`<presence><show>offline</show></presence>`);
-    await new Promise((r) => setTimeout(r, 200));
 
     const queryRoster = async (xmlns) => {
       const id = `roster_${this.iqCounter++}`;
@@ -597,6 +654,7 @@ export class MobileRiotXmppClient {
     if (this.closed) return;
     this.closed = true;
     this._stopKeepalive();
+    this._rejectAllWaiters(new Error("XMPP closed"));
     try {
       if (this.socket) {
         this.socket.write("</stream:stream>", "utf8");

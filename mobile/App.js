@@ -25,16 +25,19 @@ import { JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono/700Bold
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
-import { extractSelfAccountFromTokens, fetchPasToken } from "./src/riot/rso";
+import { decodeJwtPayload, extractSelfAccountFromTokens, fetchPasToken } from "./src/riot/rso";
 import { ChampionMap } from "./src/riot/champions";
 import { isInGame, summarizeIngameQueues, summarizePresence } from "./src/riot/presence";
 import { MobileRiotXmppClient, isNativeTlsAvailable } from "./src/riot/xmpp-client";
 import {
   DEFAULT_SETTINGS,
+  clearSessionTokens,
   loadNameCache,
+  loadSessionTokens,
   loadSettings,
   loadWatchlist,
   saveNameCache,
+  saveSessionTokens,
   saveSettings,
   saveWatchlist,
 } from "./src/store/storage";
@@ -139,6 +142,9 @@ function MainScreen() {
   const onlineRef = useRef(onlineMap);
   const toastTimerRef = useRef(null);
   const saveNameTimerRef = useRef(null);
+  const retryTimerRef = useRef(null);
+  const retryCountRef = useRef(0);
+  const connectSeqRef = useRef(0);
   const initialBurstDoneRef = useRef(false);
   const eventIdRef = useRef(1);
 
@@ -204,6 +210,11 @@ function MainScreen() {
   }, []);
 
   const disconnectXmpp = useCallback(() => {
+    connectSeqRef.current += 1;
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
     if (xmppRef.current) {
       try {
         xmppRef.current.close();
@@ -212,8 +223,15 @@ function MainScreen() {
     }
   }, []);
 
+  const triggerSilentReauth = useCallback(() => {
+    setStatus("reauth");
+    setStatusNote("Đang tự làm mới phiên Riot…");
+    setReauthAttempt((n) => n + 1);
+    setSilentReauthActive(true);
+  }, []);
+
   const connectWithTokens = useCallback(
-    async (tokens) => {
+    async (tokens, { fromCache = false } = {}) => {
       if (!isNativeTlsAvailable()) {
         setStatus("expo_go");
         setStatusNote(
@@ -223,21 +241,54 @@ function MainScreen() {
       }
 
       disconnectXmpp();
+      const mySeq = connectSeqRef.current;
       manualPauseRef.current = false;
       initialBurstDoneRef.current = false;
       setStatus("connecting");
-      setStatusNote("Đang lấy PAS token & mở Riot XMPP ẩn danh…");
+      setStatusNote(
+        retryCountRef.current > 0
+          ? `Đang tự kết nối lại Riot XMPP (lần ${retryCountRef.current + 1})…`
+          : "Đang kết nối Riot XMPP ẩn danh…",
+      );
 
       const { puuid, riotId } = extractSelfAccountFromTokens(tokens);
       if (puuid) selfPuuidRef.current = puuid;
       if (riotId) setSelfAccount(riotId);
-      tokensRef.current = {
-        ...tokens,
-        expiresAt: Date.now() + (tokens.expires_in || 3600) * 1000,
-      };
+
+      // Compute exact JWT expiry if available (fallback to expires_in)
+      let accessExpiresAt = tokens.expiresAt || Date.now() + (tokens.expires_in || 3600) * 1000;
+      try {
+        const pl = decodeJwtPayload(tokens.access_token);
+        if (pl?.exp) accessExpiresAt = pl.exp * 1000;
+      } catch {}
+
+      let pasToken = tokens.pasToken || null;
+      let pasExpiresAt = tokens.pasExpiresAt || 0;
 
       try {
-        const pasToken = await fetchPasToken(tokens.access_token);
+        // Reuse cached PAS token if still valid (> 90s remaining) for instant <500ms connect!
+        if (!pasToken || pasExpiresAt <= Date.now() + 90_000) {
+          pasToken = await fetchPasToken(tokens.access_token);
+          pasExpiresAt = Date.now() + 50 * 60_000;
+          try {
+            const pasPl = decodeJwtPayload(pasToken);
+            if (pasPl?.exp) pasExpiresAt = pasPl.exp * 1000;
+          } catch {}
+        }
+
+        if (connectSeqRef.current !== mySeq || manualPauseRef.current) return;
+
+        const sessionObj = {
+          access_token: tokens.access_token,
+          id_token: tokens.id_token || null,
+          expires_in: tokens.expires_in || 3600,
+          expiresAt: accessExpiresAt,
+          pasToken,
+          pasExpiresAt,
+        };
+        tokensRef.current = sessionObj;
+        saveSessionTokens(sessionObj);
+
         const seenInSession = new Set();
 
         const client = new MobileRiotXmppClient({
@@ -365,17 +416,38 @@ function MainScreen() {
             if (xmppRef.current !== client) return;
             xmppRef.current = null;
             if (!manualPauseRef.current && AppState.currentState === "active") {
-              setStatus((cur) => (cur === "connected" ? "error" : cur));
-              setStatusNote((cur) => cur || "Kết nối XMPP đã đóng. Kéo xuống để nối lại.");
+              // Seamless auto-reconnect on unexpected drop while in foreground!
+              if (retryCountRef.current < 2 && tokensRef.current) {
+                retryCountRef.current += 1;
+                const delay = retryCountRef.current === 1 ? 1200 : 2500;
+                setStatus("connecting");
+                setStatusNote("Mạng vừa chập chờn — đang tự nối lại…");
+                retryTimerRef.current = setTimeout(() => {
+                  retryTimerRef.current = null;
+                  if (!manualPauseRef.current && AppState.currentState === "active" && tokensRef.current) {
+                    connectWithTokens(tokensRef.current, { fromCache: true });
+                  }
+                }, delay);
+              } else {
+                setStatus((cur) => (cur === "connected" ? "error" : cur));
+                setStatusNote((cur) => cur || "Kết nối XMPP đã đóng. Kéo xuống để nối lại.");
+              }
             }
           },
         });
 
         xmppRef.current = client;
         await client.connect();
+        if (connectSeqRef.current !== mySeq || xmppRef.current !== client) {
+          client.close();
+          return;
+        }
+
+        retryCountRef.current = 0;
 
         try {
           const roster = await client.fetchRoster();
+          if (connectSeqRef.current !== mySeq) return;
           if (Array.isArray(roster) && roster.length > 0) {
             for (const item of roster) {
               if (!item.puuid || !item.gameName) continue;
@@ -411,14 +483,51 @@ function MainScreen() {
         setStatus("connected");
         setStatusNote("Ẩn danh · Real-time");
       } catch (err) {
-        if (manualPauseRef.current) return;
+        if (connectSeqRef.current !== mySeq || manualPauseRef.current) return;
+        const msg = String(err?.message || "");
+        const isAuthFail =
+          Boolean(err?.isAuthError) || msg.includes("(401)") || msg.includes("(403)");
+
+        // If a cached token was rejected/expired, seamlessly refresh via SilentReauthBridge!
+        if (isAuthFail && fromCache) {
+          tokensRef.current = null;
+          clearSessionTokens();
+          triggerSilentReauth();
+          return;
+        }
+
+        // Auto-retry transient socket/handshake errors up to 2 times before showing error
+        if (!isAuthFail && retryCountRef.current < 2 && AppState.currentState === "active") {
+          retryCountRef.current += 1;
+          const delay = retryCountRef.current === 1 ? 1200 : 2500;
+          setStatus("connecting");
+          setStatusNote(`Đang tự thử kết nối lại Riot XMPP (lần ${retryCountRef.current + 1})…`);
+          retryTimerRef.current = setTimeout(() => {
+            retryTimerRef.current = null;
+            if (!manualPauseRef.current && AppState.currentState === "active") {
+              connectWithTokens(tokens, { fromCache });
+            }
+          }, delay);
+          return;
+        }
+
         setStatus("error");
-        setStatusNote(err?.message || "Không thể kết nối Riot XMPP");
+        setStatusNote(msg || "Không thể kết nối Riot XMPP");
       } finally {
-        setRefreshing(false);
+        if (connectSeqRef.current === mySeq) {
+          setRefreshing(false);
+        }
       }
     },
-    [disconnectXmpp, flushPresenceBatch, pushEvent, schedulePresenceFlush, scheduleSaveNameCache, showToast],
+    [
+      disconnectXmpp,
+      flushPresenceBatch,
+      pushEvent,
+      schedulePresenceFlush,
+      scheduleSaveNameCache,
+      showToast,
+      triggerSilentReauth,
+    ],
   );
 
   const startSessionFlow = useCallback(() => {
@@ -427,31 +536,38 @@ function MainScreen() {
       setRefreshing(false);
       return;
     }
+    retryCountRef.current = 0;
     const cachedTok = tokensRef.current;
     if (cachedTok?.access_token && cachedTok.expiresAt > Date.now() + 90_000) {
-      connectWithTokens(cachedTok);
+      connectWithTokens(cachedTok, { fromCache: true });
       return;
     }
-    setStatus("reauth");
-    setStatusNote("Đang tự khôi phục phiên Riot…");
-    setReauthAttempt((n) => n + 1);
-    setSilentReauthActive(true);
-  }, [connectWithTokens]);
+    triggerSilentReauth();
+  }, [connectWithTokens, triggerSilentReauth]);
 
   useEffect(() => {
     let mounted = true;
+    // Load champion icons/names in background WITHOUT blocking XMPP connection!
+    champMapRef.current.load().catch(() => {});
+
     (async () => {
-      const [wl, nm, cfg] = await Promise.all([
+      const [wl, nm, cfg, savedSession] = await Promise.all([
         loadWatchlist(),
         loadNameCache(),
         loadSettings(),
-        champMapRef.current.load(),
+        loadSessionTokens(),
       ]);
       if (!mounted) return;
       nameMapRef.current = nm;
       setWatchlist(wl);
       setNameMap(nm);
       setSettings(cfg);
+      if (savedSession?.access_token) {
+        tokensRef.current = savedSession;
+        const { puuid, riotId } = extractSelfAccountFromTokens(savedSession);
+        if (puuid) selfPuuidRef.current = puuid;
+        if (riotId) setSelfAccount(riotId);
+      }
       startSessionFlow();
     })();
 
@@ -473,7 +589,8 @@ function MainScreen() {
         if (!manualPauseRef.current && !xmppRef.current && isNativeTlsAvailable()) {
           startSessionFlow();
         }
-      } else if (nextState === "background" || nextState === "inactive") {
+      } else if (nextState === "background") {
+        // Only close socket when truly backgrounded — NOT during Control Center / Notification / screenshot "inactive" overlays!
         disconnectXmpp();
       }
     });
@@ -483,7 +600,8 @@ function MainScreen() {
   const handleSilentTokens = useCallback(
     (tokens) => {
       setSilentReauthActive(false);
-      connectWithTokens(tokens);
+      retryCountRef.current = 0;
+      connectWithTokens(tokens, { fromCache: false });
     },
     [connectWithTokens],
   );
@@ -498,15 +616,18 @@ function MainScreen() {
   const handleLoginSuccess = useCallback(
     (tokens) => {
       setLoginVisible(false);
-      connectWithTokens(tokens);
+      retryCountRef.current = 0;
+      connectWithTokens(tokens, { fromCache: false });
     },
     [connectWithTokens],
   );
 
   const handleLogout = useCallback(() => {
     manualPauseRef.current = false;
+    retryCountRef.current = 0;
     disconnectXmpp();
     tokensRef.current = null;
+    clearSessionTokens();
     selfPuuidRef.current = null;
     setSelfAccount(null);
     onlineRef.current = new Map();

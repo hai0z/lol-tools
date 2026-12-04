@@ -4,6 +4,7 @@ const KEYS = {
   WATCHLIST: "lol_mobile_watchlist_v1",
   NAMECACHE: "lol_mobile_namecache_v1",
   SETTINGS: "lol_mobile_settings_v1",
+  SESSION: "lol_mobile_session_v1",
 };
 
 export const DEFAULT_SETTINGS = {
@@ -57,5 +58,30 @@ export async function loadSettings() {
 export async function saveSettings(settings) {
   try {
     await AsyncStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
+  } catch {}
+}
+
+export async function loadSessionTokens() {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.SESSION);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj?.access_token) return null;
+    return obj;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSessionTokens(session) {
+  try {
+    if (!session?.access_token) return;
+    await AsyncStorage.setItem(KEYS.SESSION, JSON.stringify(session));
+  } catch {}
+}
+
+export async function clearSessionTokens() {
+  try {
+    await AsyncStorage.removeItem(KEYS.SESSION);
   } catch {}
 }

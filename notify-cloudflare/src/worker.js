@@ -1,0 +1,429 @@
+// LoL Tracker 24/7 Push Notifier on Cloudflare Workers (100% Free Tier)
+// - Built-in 1-minute Cron Trigger (no cron-job.org needed)
+// - Smart KV write-on-change only (~20 writes/day vs 1,000/day free limit)
+// - Sends iOS Push via Bark (with champion icon) and/or Telegram Bot
+// - Detects BOTH entering a match (with Duo detection) and finishing a match (Win/Loss + KDA)
+
+const DEFAULT_WATCHLIST = [
+  "daongoclin#7375",
+  "Diệp Thiếu Dương#1005",
+  "Lucna#Ying",
+  "Minor in D#NTM02",
+  "Mỳ Tôm 3 Miền#1111",
+  "Nocturnal Animal#anima",
+  "Shin Yuna#Mochi",
+  "Vạn Sự Tùy Viên#4444",
+];
+
+const PLATFORM_TO_REGIONAL = {
+  vn2: "asia",
+  sg2: "asia",
+  tw2: "asia",
+  jp1: "asia",
+  kr: "asia",
+  na1: "americas",
+  euw1: "europe",
+  eun1: "europe",
+};
+
+const QUEUE_LABELS = {
+  400: "Đấu Thường",
+  420: "Rank Đơn/Đôi",
+  430: "Chọn Ẩn",
+  440: "Rank Linh Hoạt",
+  450: "ARAM",
+  480: "Đấu Nhanh",
+  490: "Đấu Nhanh",
+  700: "Clash",
+  720: "ARAM Clash",
+  900: "URF",
+  1090: "TFT Thường",
+  1100: "TFT Rank",
+  1400: "Sách Phép",
+  1700: "Võ Đài",
+  1900: "URF",
+  2300: "ARAM Hỗn Loạn",
+  2400: "ARAM Hỗn Loạn",
+  3270: "ARAM Hỗn Loạn",
+};
+
+let _champCache = null;
+const _memKv = new Map();
+
+function getRegionalHost(platform = "vn2") {
+  return PLATFORM_TO_REGIONAL[String(platform || "vn2").toLowerCase()] || "asia";
+}
+
+function queueLabel(queueId, fallbackMode = "LoL") {
+  return QUEUE_LABELS[Number(queueId)] || fallbackMode || "LoL";
+}
+
+function formatDuration(seconds) {
+  const s = Number(seconds || 0);
+  if (!Number.isFinite(s) || s <= 0) return "—";
+  const m = Math.floor(s / 60);
+  const rem = Math.floor(s % 60);
+  return `${m}p${String(rem).padStart(2, "0")}`;
+}
+
+function escHtml(s) {
+  return String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function parseWatchlist(raw) {
+  if (!raw || !String(raw).trim()) return DEFAULT_WATCHLIST;
+  return String(raw)
+    .split(/[\n,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.includes("#"));
+}
+
+async function kvGetJson(env, key) {
+  if (env?.LOL_KV) {
+    try {
+      const val = await env.LOL_KV.get(key, { type: "json" });
+      return val ?? null;
+    } catch {
+      return null;
+    }
+  }
+  return _memKv.get(key) ?? null;
+}
+
+async function kvPutJson(env, key, value, expirationTtl = null) {
+  if (env?.LOL_KV) {
+    const opts = expirationTtl ? { expirationTtl } : undefined;
+    await env.LOL_KV.put(key, JSON.stringify(value), opts);
+    return;
+  }
+  _memKv.set(key, value);
+}
+
+async function getChampionMap() {
+  if (_champCache && Date.now() - _champCache.ts < 6 * 3600_000) {
+    return _champCache;
+  }
+  try {
+    const versions = await fetch("https://ddragon.leagueoflegends.com/api/versions.json").then((r) =>
+      r.json(),
+    );
+    const version = Array.isArray(versions) && versions[0] ? versions[0] : "15.23.1";
+    const data = await fetch(
+      `https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion.json`,
+    ).then((r) => r.json());
+    const byId = {};
+    const internalById = {};
+    for (const c of Object.values(data?.data || {})) {
+      byId[Number(c.key)] = c.name;
+      internalById[Number(c.key)] = c.id;
+    }
+    _champCache = {
+      ts: Date.now(),
+      version,
+      name: (id) => byId[Number(id)] || `Tướng #${id}`,
+      iconUrl: (id) => {
+        const key = internalById[Number(id)];
+        return key ? `https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${key}.png` : null;
+      },
+    };
+    return _champCache;
+  } catch {
+    return {
+      version: "15.23.1",
+      name: (id) => `Tướng #${id}`,
+      iconUrl: () => null,
+    };
+  }
+}
+
+async function resolveEncryptedPuuid({ riotId, apiKey, platform }) {
+  const hash = riotId.indexOf("#");
+  if (hash <= 0 || hash === riotId.length - 1) return null;
+  const gameName = riotId.slice(0, hash).trim();
+  const tagLine = riotId.slice(hash + 1).trim();
+  const regional = getRegionalHost(platform);
+  const url = `https://${regional}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
+  const res = await fetch(url, {
+    headers: { "X-Riot-Token": apiKey, Accept: "application/json" },
+  });
+  if (res.status === 401 || res.status === 403) {
+    const err = new Error(`Riot API Key expired or invalid (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  if (!res.ok) return null;
+  const j = await res.json();
+  return j?.puuid || null;
+}
+
+async function fetchActiveGame({ puuid, apiKey, platform }) {
+  const plat = String(platform || "vn2").toLowerCase();
+  const url = `https://${plat}.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/${encodeURIComponent(puuid)}`;
+  const res = await fetch(url, {
+    headers: { "X-Riot-Token": apiKey, Accept: "application/json" },
+  });
+  if (res.status === 404) return null;
+  if (res.status === 401 || res.status === 403) {
+    const err = new Error(`Riot API Key expired or invalid (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  if (!res.ok) return null;
+  return res.json();
+}
+
+async function fetchMatchResult({ gameId, puuid, apiKey, platform }) {
+  if (!gameId || !puuid) return null;
+  const plat = String(platform || "vn2").toUpperCase();
+  const regional = getRegionalHost(platform);
+  const matchId = `${plat}_${gameId}`;
+  const url = `https://${regional}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}`;
+  const res = await fetch(url, {
+    headers: { "X-Riot-Token": apiKey, Accept: "application/json" },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const info = data?.info;
+  const p = Array.isArray(info?.participants)
+    ? info.participants.find((x) => x.puuid === puuid)
+    : null;
+  if (!p) return null;
+  const duration = Number(info.gameDuration || 0);
+  const isRemake = Boolean(p.gameEndedInEarlySurrender) || (duration > 0 && duration < 240);
+  return {
+    matchId,
+    win: Boolean(p.win),
+    isRemake,
+    kills: Number(p.kills || 0),
+    deaths: Number(p.deaths || 0),
+    assists: Number(p.assists || 0),
+    championId: Number(p.championId || 0),
+    duration,
+    queueLabel: queueLabel(info.queueId, info.gameMode),
+  };
+}
+
+async function dispatchPush(env, { title, body, icon = null }) {
+  const tasks = [];
+
+  const barkBase = String(env.BARK_URL || "").trim().replace(/\/+$/, "");
+  if (barkBase) {
+    const payload = { title, body, group: "lol-tracker", sound: "minuet" };
+    if (icon) payload.icon = icon;
+    tasks.push(
+      fetch(barkBase, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify(payload),
+      })
+        .then((r) => ({ channel: "bark", sent: r.ok, status: r.status }))
+        .catch((e) => ({ channel: "bark", sent: false, error: e.message })),
+    );
+  }
+
+  const tgToken = String(env.TELEGRAM_BOT_TOKEN || "").trim();
+  const tgChat = String(env.TELEGRAM_CHAT_ID || "").trim();
+  if (tgToken && tgChat) {
+    const text = `<b>${escHtml(title)}</b>\n${escHtml(body)}`;
+    tasks.push(
+      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: tgChat,
+          text,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+      })
+        .then((r) => ({ channel: "telegram", sent: r.ok, status: r.status }))
+        .catch((e) => ({ channel: "telegram", sent: false, error: e.message })),
+    );
+  }
+
+  if (tasks.length === 0) return [{ channel: "none", sent: false, reason: "no_channel_configured" }];
+  return Promise.all(tasks);
+}
+
+export async function runWatchlistCheck(env) {
+  const apiKey = String(env.RIOT_API_KEY || "").trim();
+  if (!apiKey) {
+    throw Object.assign(new Error("Missing RIOT_API_KEY secret"), { status: 500 });
+  }
+
+  const platform = String(env.RIOT_PLATFORM || "vn2").toLowerCase();
+  const watchlist = parseWatchlist(env.WATCHLIST);
+  const keyTag = apiKey.slice(-6);
+  const puuidCacheKey = `lol_puuid_cache:${platform}:${keyTag}`;
+  const stateKey = `lol_live_state_v1:${platform}`;
+
+  const [champMap, puuidCacheRaw, prevStateRaw] = await Promise.all([
+    getChampionMap(),
+    kvGetJson(env, puuidCacheKey),
+    kvGetJson(env, stateKey),
+  ]);
+
+  const puuidCache = puuidCacheRaw && typeof puuidCacheRaw === "object" ? { ...puuidCacheRaw } : {};
+  const prevState = prevStateRaw && typeof prevStateRaw === "object" ? prevStateRaw : {};
+  let puuidDirty = false;
+
+  const targets = [];
+  for (const riotId of watchlist) {
+    const k = riotId.toLowerCase();
+    let puuid = puuidCache[k] || null;
+    if (!puuid) {
+      puuid = await resolveEncryptedPuuid({ riotId, apiKey, platform });
+      if (puuid) {
+        puuidCache[k] = puuid;
+        puuidDirty = true;
+      }
+    }
+    if (puuid) {
+      targets.push({ riotId, key: k, name: riotId.split("#")[0], puuid });
+    }
+  }
+
+  if (puuidDirty) {
+    await kvPutJson(env, puuidCacheKey, puuidCache, 30 * 86400);
+  }
+
+  const activeMap = new Map();
+  let idx = 0;
+  const worker = async () => {
+    while (idx < targets.length) {
+      const t = targets[idx++];
+      const game = await fetchActiveGame({ puuid: t.puuid, apiKey, platform });
+      if (!game) continue;
+      const me = Array.isArray(game.participants)
+        ? game.participants.find((p) => p.puuid === t.puuid)
+        : null;
+      const champId = Number(me?.championId || 0);
+      activeMap.set(t.key, {
+        target: t,
+        gameId: String(game.gameId || ""),
+        queue: queueLabel(game.gameQueueConfigId, game.gameMode),
+        champId,
+        champName: champId > 0 ? champMap.name(champId) : "LoL",
+        champIcon: champId > 0 ? champMap.iconUrl(champId) : null,
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, targets.length) }, () => worker()));
+
+  const byGameId = new Map();
+  for (const entry of activeMap.values()) {
+    if (!entry.gameId) continue;
+    if (!byGameId.has(entry.gameId)) byGameId.set(entry.gameId, []);
+    byGameId.get(entry.gameId).push(entry.target.name);
+  }
+
+  const nextState = {};
+  const events = [];
+
+  for (const t of targets) {
+    const prev = prevState[t.key] || null;
+    const curr = activeMap.get(t.key) || null;
+
+    if (curr) {
+      nextState[t.key] = {
+        gameId: curr.gameId,
+        queue: curr.queue,
+        champId: curr.champId,
+        champName: curr.champName,
+      };
+      if (!prev || prev.gameId !== curr.gameId) {
+        const mates = (byGameId.get(curr.gameId) || []).filter((n) => n !== t.name);
+        const duoLine = mates.length > 0 ? ` · Đánh cùng: ${mates.join(", ")}` : "";
+        const title = `🎮 ${t.name} vào trận!`;
+        const body = `${curr.queue} · ${curr.champName}${duoLine}`;
+        const pushed = await dispatchPush(env, { title, body, icon: curr.champIcon });
+        events.push({ type: "game_start", riotId: t.riotId, title, body, pushed });
+      }
+    } else if (prev?.gameId) {
+      const result = await fetchMatchResult({
+        gameId: prev.gameId,
+        puuid: t.puuid,
+        apiKey,
+        platform,
+      }).catch(() => null);
+
+      if (result) {
+        const emoji = result.isRemake ? "⚪" : result.win ? "🏆" : "💀";
+        const outcome = result.isRemake ? "REMAKE" : result.win ? "vừa THẮNG!" : "vừa THUA";
+        const cName = result.championId > 0 ? champMap.name(result.championId) : prev.champName || "LoL";
+        const cIcon = result.championId > 0 ? champMap.iconUrl(result.championId) : null;
+        const title = `${emoji} ${t.name} ${outcome}`;
+        const body = `${cName} · ${result.kills}/${result.deaths}/${result.assists} · ${result.queueLabel} (${formatDuration(result.duration)})`;
+        const pushed = await dispatchPush(env, { title, body, icon: cIcon });
+        events.push({ type: "game_end", riotId: t.riotId, title, body, pushed });
+      }
+    }
+  }
+
+  // Smart KV write: ONLY write when state actually changed (uses ~20 writes/day vs 1,000/day free limit!)
+  const prevJson = JSON.stringify(prevState);
+  const nextJson = JSON.stringify(nextState);
+  if (prevJson !== nextJson) {
+    await kvPutJson(env, stateKey, nextState, 6 * 3600);
+  }
+
+  return {
+    ok: true,
+    platform,
+    hasKV: Boolean(env?.LOL_KV),
+    checked: targets.length,
+    inGameNow: activeMap.size,
+    activeFriends: [...activeMap.values()].map((x) => ({
+      riotId: x.target.riotId,
+      queue: x.queue,
+      champion: x.champName,
+    })),
+    events,
+  };
+}
+
+function jsonResp(obj, status = 200) {
+  return new Response(JSON.stringify(obj, null, 2), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+export default {
+  // Automatic 1-minute Cron Trigger built right into Cloudflare Workers!
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(runWatchlistCheck(env).catch((err) => console.error("[cron]", err?.message)));
+  },
+
+  // Manual HTTP trigger & Test Push endpoint
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const secret = String(env.CRON_SECRET || "").trim();
+    if (secret) {
+      const q = url.searchParams.get("secret") || "";
+      const auth = request.headers.get("Authorization") || "";
+      const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      if (q !== secret && bearer !== secret) {
+        return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+      }
+    }
+
+    if (url.searchParams.get("test") === "1") {
+      const pushed = await dispatchPush(env, {
+        title: "🧪 LoL Tracker · Cloudflare Push OK!",
+        body: "Thông báo 24/7 từ Cloudflare Workers đã hoạt động! Cron tự check mỗi 1 phút.",
+      });
+      return jsonResp({ ok: true, mode: "test", hasKV: Boolean(env?.LOL_KV), pushed });
+    }
+
+    try {
+      const summary = await runWatchlistCheck(env);
+      return jsonResp(summary);
+    } catch (err) {
+      return jsonResp({ ok: false, error: err?.message || "Internal error" }, err?.status || 500);
+    }
+  },
+};

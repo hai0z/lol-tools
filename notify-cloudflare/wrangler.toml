@@ -1,0 +1,19 @@
+name = "lol-tracker-notify"
+main = "src/worker.js"
+compatibility_date = "2025-10-01"
+
+[triggers]
+# Runs automatically every 1 minute (free on Cloudflare Workers!)
+crons = ["* * * * *"]
+
+[vars]
+RIOT_PLATFORM = "vn2"
+# Optional: override the default 8-friend watchlist with comma-separated Riot IDs
+# WATCHLIST = "daongoclin#7375,Diệp Thiếu Dương#1005,..."
+
+# Bind a free Cloudflare KV namespace named LOL_KV in Cloudflare Dashboard
+# (Workers & Pages -> KV -> Create namespace -> Settings -> Bindings -> Variable name: LOL_KV)
+# Or uncomment below if deploying via wrangler CLI:
+# [[kv_namespaces]]
+# binding = "LOL_KV"
+# id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

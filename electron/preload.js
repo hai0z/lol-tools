@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld("tracker", {
   setLcuChatStatus: (opts) => ipcRenderer.invoke("app:deceive-lcu-status", opts),
   getLiveScout: () => ipcRenderer.invoke("app:get-scout"),
   runLiveScout: (opts) => ipcRenderer.invoke("app:run-scout", opts),
+  scoutFriendLive: (opts) => ipcRenderer.invoke("app:scout-friend-live", opts),
   launchGame: () => ipcRenderer.invoke("app:launch-game"),
   loginRiot: () => ipcRenderer.invoke("app:riot-login"),
   logoutRiot: () => ipcRenderer.invoke("app:riot-logout"),

@@ -1015,12 +1015,26 @@ export function renderDashboard(state) {
     stateTd.innerHTML = `<span class="state-pill ${stClass}"><span class="status-dot ${stClass}"></span>${escapeHtml(stLabel)}</span>`;
     tr.appendChild(stateTd);
 
-    // 4. Time in-game (always visible, never clipped)
+    // 4. Time in-game (clickable to open 5v5 Live Scout for this friend!)
     const timeTd = document.createElement("td");
     timeTd.className = "text-right tabular-nums";
     const since = f.state === "dnd" ? ingameSince(f) : null;
-    if (since) {
-      timeTd.innerHTML = `<span class="badge badge-error badge-soft badge-xs font-semibold tabular-nums" data-ingame-since="${since}">${formatDuration(Date.now() - since)}</span>`;
+    if (f.state === "dnd") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "badge badge-error badge-soft badge-xs font-semibold tabular-nums cursor-pointer hover:brightness-125 gap-1";
+      btn.title = `Soi trận Live 5v5 của ${f.label}`;
+      if (since) {
+        btn.innerHTML = `<span>👁</span><span data-ingame-since="${since}">${formatDuration(Date.now() - since)}</span>`;
+      } else {
+        btn.textContent = "👁 Soi Live";
+      }
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (window.appSwitchTab) window.appSwitchTab("scout");
+        if (window.appScoutFriendLive) window.appScoutFriendLive(f.label);
+      });
+      timeTd.appendChild(btn);
     } else {
       timeTd.innerHTML = `<span class="muted">—</span>`;
     }

@@ -264,6 +264,7 @@ async function main() {
   ipcMain.handle("app:deceive-lcu-status", (_e, opts) => controller.setLcuChatStatus(opts));
   ipcMain.handle("app:get-scout", () => controller.getLiveScout());
   ipcMain.handle("app:run-scout", (_e, opts) => controller.runLiveScout(opts || {}));
+  ipcMain.handle("app:scout-friend-live", (_e, opts) => controller.scoutFriendLive(opts || {}));
   ipcMain.handle("app:launch-game", () => controller.launchGame());
   ipcMain.handle("app:riot-login", () => controller.loginRiot());
   ipcMain.handle("app:riot-logout", () => controller.logoutRiot());

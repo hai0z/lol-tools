@@ -25,6 +25,7 @@ import { Telegram } from "../src/telegram.js";
 import { TelegramBot } from "../src/telegram-bot.js";
 import { DeceiveService, setLcuChatStatus, launchLeagueDirect } from "../src/deceive/deceive-service.js";
 import { LiveMatchScout } from "../src/xmpp/live-scout.js";
+import { scoutFriendLiveGame } from "../src/xmpp/friend-live-game.js";
 
 const CONFIG_PATH = path.resolve(process.cwd(), "app-config.json");
 const WATCHLIST_PATH = path.resolve(process.cwd(), "watchlist.json");
@@ -43,6 +44,8 @@ const DEFAULT_CONFIG = {
   heroStyle: "spotlight",
   regionChamps: {},
   deceiveMode: "offline",
+  riotApiKey: "",
+  riotPlatform: "vn2",
 };
 
 // The Controller owns ALL background work: token refresh, XMPP socket,
@@ -327,6 +330,40 @@ export class Controller {
       this.#log(`[scout] failed: ${err.message}`);
       const fallback = {
         ...(this.lastScout || { active: false, source: "idle" }),
+        scanning: false,
+        error: err.message,
+      };
+      this.#emit("evt:scout-updated", fallback);
+      throw err;
+    } finally {
+      this._scoutRunning = false;
+    }
+  }
+
+  async scoutFriendLive({ riotId, apiKey = null, platform = null } = {}) {
+    if (this._scoutRunning) {
+      return this.lastScout || { active: false, source: "loading" };
+    }
+    this._scoutRunning = true;
+    this.#emit("evt:scout-updated", { ...(this.lastScout || {}), scanning: true });
+    try {
+      const effectiveKey = String(apiKey ?? this.config.riotApiKey ?? "").trim();
+      const effectivePlatform = String(platform ?? this.config.riotPlatform ?? "vn2").toLowerCase();
+      const report = await scoutFriendLiveGame({
+        riotId,
+        apiKey: effectiveKey,
+        platform: effectivePlatform,
+        championMap: this.championMap,
+        rivalDb: this.rivalDb,
+        nameCache: this.nameCache,
+      });
+      this.lastScout = { ...report, scanning: false };
+      this.#emit("evt:scout-updated", this.lastScout);
+      return this.lastScout;
+    } catch (err) {
+      this.#log(`[friend-live] failed: ${err.message}`);
+      const fallback = {
+        ...(this.lastScout || { active: false, source: "friend-live" }),
         scanning: false,
         error: err.message,
       };

@@ -623,6 +623,49 @@
             </div>
 
             <div id="scout-feedback" hidden></div>
+
+            <!-- Friend / Any-Player Live Game Bar (Spectator v5 + League v4 + Mastery v4) -->
+            <div class="pt-3 border-t border-base-content/10 space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1.5 flex-1 min-w-[220px]">
+                  <input
+                    id="scout-friend-input"
+                    type="text"
+                    class="input input-bordered input-sm flex-1 font-mono text-xs"
+                    placeholder="Nhập Riot ID bạn bè (vd: Canon in D#pcb) để soi trận Live…"
+                  />
+                  <button type="button" id="scout-friend-btn" class="btn btn-error btn-soft btn-sm gap-1.5 font-display uppercase tracking-wider flex-none">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    Soi Live
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-1.5 flex-none">
+                  <select id="scout-platform-select" class="select select-bordered select-sm font-mono text-xs w-20" title="Máy chủ">
+                    <option value="vn2">VN2</option>
+                    <option value="sg2">SG2</option>
+                    <option value="tw2">TW2</option>
+                    <option value="jp1">JP1</option>
+                    <option value="kr">KR</option>
+                    <option value="na1">NA1</option>
+                    <option value="euw1">EUW1</option>
+                  </select>
+                  <input
+                    id="scout-api-key-input"
+                    type="password"
+                    class="input input-bordered input-sm font-mono text-xs w-44 sm:w-52"
+                    placeholder="RGAPI-xxxx…"
+                    title="Riot API Key (lưu cục bộ vào app-config.json)"
+                  />
+                  <button type="button" id="scout-save-key-btn" class="btn btn-ghost btn-sm text-xs font-display uppercase">
+                    Lưu Key
+                  </button>
+                </div>
+              </div>
+
+              <div id="scout-ingame-friends" class="flex flex-wrap items-center gap-1.5" hidden></div>
+            </div>
+
             <div id="scout-callouts" class="grid grid-cols-1 md:grid-cols-2 gap-2" hidden></div>
           </div>
 

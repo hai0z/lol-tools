@@ -466,9 +466,24 @@ function jsonResp(obj, status = 200) {
 }
 
 export default {
-  // Automatic 1-minute Cron Trigger built right into Cloudflare Workers!
+  // Runs every 1 minute via Cloudflare Cron, executing 2 checks ~30s apart (t=0s and t=28s)
+  // with zero overlap before the next minute's cron trigger.
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(runWatchlistCheck(env).catch((err) => console.error("[cron]", err?.message)));
+    ctx.waitUntil(
+      (async () => {
+        try {
+          await runWatchlistCheck(env);
+        } catch (err) {
+          console.error("[cron:1]", err?.message);
+        }
+        await new Promise((r) => setTimeout(r, 28_000));
+        try {
+          await runWatchlistCheck(env);
+        } catch (err) {
+          console.error("[cron:2]", err?.message);
+        }
+      })(),
+    );
   },
 
   // Manual HTTP trigger & Test Push endpoint

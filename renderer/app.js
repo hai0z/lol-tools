@@ -768,6 +768,7 @@ function switchTab(name) {
 document.querySelectorAll(".nav-item").forEach((tab) => {
   tab.addEventListener("click", () => switchTab(tab.dataset.tab));
 });
+window.appSwitchTab = switchTab;
 
 // Default tab = dashboard
 switchTab("dashboard");

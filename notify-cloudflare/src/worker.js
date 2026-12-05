@@ -15,10 +15,26 @@ const DEFAULT_WATCHLIST = [
   "Vạn Sự Tùy Viên#4444",
 ];
 
-const PLATFORM_TO_REGIONAL = {
+const PLATFORM_TO_ACCOUNT_REGIONAL = {
   vn2: "asia",
   sg2: "asia",
   tw2: "asia",
+  th2: "asia",
+  ph2: "asia",
+  jp1: "asia",
+  kr: "asia",
+  na1: "americas",
+  euw1: "europe",
+  eun1: "europe",
+};
+
+const PLATFORM_TO_MATCH_REGIONAL = {
+  vn2: "sea",
+  sg2: "sea",
+  tw2: "sea",
+  th2: "sea",
+  ph2: "sea",
+  oc1: "sea",
   jp1: "asia",
   kr: "asia",
   na1: "americas",
@@ -50,8 +66,12 @@ const QUEUE_LABELS = {
 let _champCache = null;
 const _memKv = new Map();
 
-function getRegionalHost(platform = "vn2") {
-  return PLATFORM_TO_REGIONAL[String(platform || "vn2").toLowerCase()] || "asia";
+function getAccountRegionalHost(platform = "vn2") {
+  return PLATFORM_TO_ACCOUNT_REGIONAL[String(platform || "vn2").toLowerCase()] || "asia";
+}
+
+function getMatchRegionalHost(platform = "vn2") {
+  return PLATFORM_TO_MATCH_REGIONAL[String(platform || "vn2").toLowerCase()] || "sea";
 }
 
 function queueLabel(queueId, fallbackMode = "LoL") {
@@ -144,7 +164,7 @@ async function resolveEncryptedPuuid({ riotId, apiKey, platform }) {
   if (hash <= 0 || hash === riotId.length - 1) return null;
   const gameName = riotId.slice(0, hash).trim();
   const tagLine = riotId.slice(hash + 1).trim();
-  const regional = getRegionalHost(platform);
+  const regional = getAccountRegionalHost(platform);
   const url = `https://${regional}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
   const res = await fetch(url, {
     headers: { "X-Riot-Token": apiKey, Accept: "application/json" },
@@ -178,7 +198,7 @@ async function fetchActiveGame({ puuid, apiKey, platform }) {
 async function fetchMatchResult({ gameId, puuid, apiKey, platform }) {
   if (!gameId || !puuid) return null;
   const plat = String(platform || "vn2").toUpperCase();
-  const regional = getRegionalHost(platform);
+  const regional = getMatchRegionalHost(platform);
   const matchId = `${plat}_${gameId}`;
   const url = `https://${regional}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}`;
   const res = await fetch(url, {
@@ -332,6 +352,44 @@ export async function runWatchlistCheck(env) {
   for (const t of targets) {
     const prev = prevState[t.key] || null;
     const curr = activeMap.get(t.key) || null;
+    let pendingEnd = prev?.pendingEnd || null;
+
+    // If friend left a previous game (either now idle OR already jumped into a brand-new gameId),
+    // queue that finished gameId for MATCH-V5 post-game notification!
+    if (prev?.gameId && (!curr || curr.gameId !== prev.gameId)) {
+      pendingEnd = {
+        gameId: prev.gameId,
+        champName: prev.champName || "LoL",
+        queue: prev.queue || "LoL",
+        retries: 0,
+      };
+    }
+
+    // Try to resolve & notify pending finished match (retries up to 3 Cron ticks = 3 mins if Riot indexing lags)
+    if (pendingEnd?.gameId) {
+      const result = await fetchMatchResult({
+        gameId: pendingEnd.gameId,
+        puuid: t.puuid,
+        apiKey,
+        platform,
+      }).catch(() => null);
+
+      if (result) {
+        const emoji = result.isRemake ? "⚪" : result.win ? "🏆" : "💀";
+        const outcome = result.isRemake ? "REMAKE" : result.win ? "vừa THẮNG!" : "vừa THUA";
+        const cName = result.championId > 0 ? champMap.name(result.championId) : pendingEnd.champName || "LoL";
+        const cIcon = result.championId > 0 ? champMap.iconUrl(result.championId) : null;
+        const title = `${emoji} ${t.name} ${outcome}`;
+        const body = `${cName} · ${result.kills}/${result.deaths}/${result.assists} · ${result.queueLabel} (${formatDuration(result.duration)})`;
+        const pushed = await dispatchPush(env, { title, body, icon: cIcon });
+        events.push({ type: "game_end", riotId: t.riotId, title, body, pushed });
+        pendingEnd = null;
+      } else if ((pendingEnd.retries || 0) < 3) {
+        pendingEnd = { ...pendingEnd, retries: (pendingEnd.retries || 0) + 1 };
+      } else {
+        pendingEnd = null;
+      }
+    }
 
     if (curr) {
       nextState[t.key] = {
@@ -339,6 +397,7 @@ export async function runWatchlistCheck(env) {
         queue: curr.queue,
         champId: curr.champId,
         champName: curr.champName,
+        ...(pendingEnd ? { pendingEnd } : {}),
       };
       if (!prev || prev.gameId !== curr.gameId) {
         const mates = (byGameId.get(curr.gameId) || []).filter((n) => n !== t.name);
@@ -348,24 +407,8 @@ export async function runWatchlistCheck(env) {
         const pushed = await dispatchPush(env, { title, body, icon: curr.champIcon });
         events.push({ type: "game_start", riotId: t.riotId, title, body, pushed });
       }
-    } else if (prev?.gameId) {
-      const result = await fetchMatchResult({
-        gameId: prev.gameId,
-        puuid: t.puuid,
-        apiKey,
-        platform,
-      }).catch(() => null);
-
-      if (result) {
-        const emoji = result.isRemake ? "⚪" : result.win ? "🏆" : "💀";
-        const outcome = result.isRemake ? "REMAKE" : result.win ? "vừa THẮNG!" : "vừa THUA";
-        const cName = result.championId > 0 ? champMap.name(result.championId) : prev.champName || "LoL";
-        const cIcon = result.championId > 0 ? champMap.iconUrl(result.championId) : null;
-        const title = `${emoji} ${t.name} ${outcome}`;
-        const body = `${cName} · ${result.kills}/${result.deaths}/${result.assists} · ${result.queueLabel} (${formatDuration(result.duration)})`;
-        const pushed = await dispatchPush(env, { title, body, icon: cIcon });
-        events.push({ type: "game_end", riotId: t.riotId, title, body, pushed });
-      }
+    } else if (pendingEnd) {
+      nextState[t.key] = { pendingEnd };
     }
   }
 

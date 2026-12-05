@@ -235,7 +235,7 @@ async function dispatchPush(env, { title, body, icon = null }) {
       title,
       body,
       group: "lol-tracker",
-      sound: "minuet",
+      sound: "fanfare",
       url: "loltracker://open",
     };
     if (icon) payload.icon = icon;

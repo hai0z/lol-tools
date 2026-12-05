@@ -23,19 +23,70 @@ export const SettingsTab = React.memo(function SettingsTab({
   settings,
   selfAccount,
   isSignedIn,
+  watchlistCount = 0,
   bottomPadding,
   onUpdateSettings,
+  onSyncWatchlist,
+  onTestWorkerPush,
   onLogin,
   onLogout,
 }) {
   const activeChamp = getRegionChampion(theme, settings.regionChamps);
   const [apiKeyDraft, setApiKeyDraft] = useState(settings.riotApiKey || "");
   const [apiSaved, setApiSaved] = useState(false);
+  const [workerUrlDraft, setWorkerUrlDraft] = useState(settings.notifyWorkerUrl || "");
+  const [workerSecretDraft, setWorkerSecretDraft] = useState(settings.notifyWorkerSecret || "");
+  const [workerNote, setWorkerNote] = useState("");
+  const [workerBusy, setWorkerBusy] = useState(false);
 
   const handleSaveApiKey = () => {
     onUpdateSettings({ riotApiKey: apiKeyDraft.trim() });
     setApiSaved(true);
     setTimeout(() => setApiSaved(false), 2000);
+  };
+
+  const handleSaveAndSyncWorker = async () => {
+    const cleanUrl = workerUrlDraft.trim().replace(/\/+$/, "");
+    const cleanSecret = workerSecretDraft.trim();
+    onUpdateSettings({ notifyWorkerUrl: cleanUrl, notifyWorkerSecret: cleanSecret });
+    if (!cleanUrl) {
+      setWorkerNote("Đã tắt đồng bộ Cloudflare Worker.");
+      return;
+    }
+    setWorkerBusy(true);
+    setWorkerNote("Đang đồng bộ danh sách ★ lên Cloudflare…");
+    try {
+      const res = await onSyncWatchlist?.({ url: cleanUrl, secret: cleanSecret });
+      if (res?.ok) {
+        setWorkerNote(`Đã đồng bộ ${res.count} bạn ★ lên Cloudflare Worker!`);
+      } else {
+        setWorkerNote(`Lỗi đồng bộ: ${res?.error || "Kiểm tra lại URL / Secret"}`);
+      }
+    } finally {
+      setWorkerBusy(false);
+    }
+  };
+
+  const handleTestPush = async () => {
+    const cleanUrl = workerUrlDraft.trim().replace(/\/+$/, "");
+    const cleanSecret = workerSecretDraft.trim();
+    if (!cleanUrl) {
+      setWorkerNote("Nhập Worker URL trước khi test.");
+      return;
+    }
+    onUpdateSettings({ notifyWorkerUrl: cleanUrl, notifyWorkerSecret: cleanSecret });
+    setWorkerBusy(true);
+    setWorkerNote("Đang gửi thông báo test qua Cloudflare…");
+    try {
+      const res = await onTestWorkerPush?.({ url: cleanUrl, secret: cleanSecret });
+      setWorkerNote(
+        res?.ok
+          ? "Đã bắn thông báo test về iPhone (Bark)!"
+          : `Test thất bại: ${res?.error || "Kiểm tra lại URL / Secret"}`,
+      );
+    } finally {
+      setWorkerBusy(false);
+    }
   };
 
   const handlePickChampion = (champKey) => {
@@ -315,6 +366,81 @@ export const SettingsTab = React.memo(function SettingsTab({
             <Text style={styles.apiSaveText}>{apiSaved ? "ĐÃ LƯU" : "LƯU"}</Text>
           </TouchableOpacity>
         </View>
+      </ChamferCard>
+
+      {/* 6. Cloudflare Worker 24/7 Push Watchlist Auto-Sync */}
+      <View style={[styles.sectionHeadRow, { marginTop: 20 }]}>
+        <DiamondDot size={6} color="#FACC15" />
+        <Text style={styles.sectionLabel}>
+          ĐỒNG BỘ PUSH 24/7 (CLOUDFLARE · {watchlistCount} BẠN ★)
+        </Text>
+      </View>
+      <ChamferCard
+        fillTop={theme.surface2}
+        fillBottom={theme.surface}
+        borderColor={theme.borderSubtle}
+        contentStyle={styles.cardPad}
+      >
+        <Text style={styles.toggleSub}>
+          Mỗi lần bạn bấm sao ★ thêm/bỏ bạn bè trên app sẽ tự cập nhật danh sách theo dõi lên Cloudflare Worker.
+        </Text>
+
+        <TextInput
+          value={workerUrlDraft}
+          onChangeText={setWorkerUrlDraft}
+          placeholder="https://lol-tools.hainguyen56211.workers.dev"
+          placeholderTextColor="#64748B"
+          style={[
+            styles.apiInput,
+            { backgroundColor: theme.bgDeep, borderColor: theme.borderSubtle, marginTop: 8 },
+          ]}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+        />
+
+        <TextInput
+          value={workerSecretDraft}
+          onChangeText={setWorkerSecretDraft}
+          placeholder="CRON_SECRET (vd: 2026_lol)"
+          placeholderTextColor="#64748B"
+          style={[
+            styles.apiInput,
+            { backgroundColor: theme.bgDeep, borderColor: theme.borderSubtle, marginTop: 8 },
+          ]}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+
+        <View style={styles.btnRow}>
+          <SlantedPill
+            onPress={workerBusy ? undefined : handleSaveAndSyncWorker}
+            fill={theme.primary}
+            borderColor={theme.primary}
+            style={{ flex: 1, alignSelf: "stretch" }}
+            contentStyle={styles.modalBtnInner}
+          >
+            <Ionicons name="cloud-upload-outline" size={14} color="#05080F" />
+            <Text style={styles.primaryBtnText}>
+              {workerBusy ? "ĐANG ĐỒNG BỘ…" : "LƯU & ĐỒNG BỘ ★"}
+            </Text>
+          </SlantedPill>
+
+          <SlantedPill
+            onPress={workerBusy ? undefined : handleTestPush}
+            fill="rgba(255,255,255,0.06)"
+            borderColor={theme.border}
+            contentStyle={styles.modalBtnInner}
+          >
+            <Text style={[styles.primaryBtnText, { color: "#F8FAFC" }]}>TEST PUSH</Text>
+          </SlantedPill>
+        </View>
+
+        {workerNote ? (
+          <Text style={[styles.toggleSub, { color: theme.accent, marginTop: 8 }]}>
+            {workerNote}
+          </Text>
+        ) : null}
       </ChamferCard>
 
       <Text style={styles.footnote}>

@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS = {
   hapticsEnabled: true,
   riotApiKey: "",
   riotPlatform: "vn2",
+  notifyWorkerUrl: "",
+  notifyWorkerSecret: "",
 };
 
 export async function loadWatchlist() {

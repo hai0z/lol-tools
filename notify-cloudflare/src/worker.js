@@ -281,16 +281,22 @@ export async function runWatchlistCheck(env) {
   }
 
   const platform = String(env.RIOT_PLATFORM || "vn2").toLowerCase();
-  const watchlist = parseWatchlist(env.WATCHLIST);
   const keyTag = apiKey.slice(-6);
   const puuidCacheKey = `lol_puuid_cache:${platform}:${keyTag}`;
   const stateKey = `lol_live_state_v1:${platform}`;
+  const watchlistKvKey = "lol_watchlist_v1";
 
-  const [champMap, puuidCacheRaw, prevStateRaw] = await Promise.all([
+  const [champMap, puuidCacheRaw, prevStateRaw, kvWatchlistRaw] = await Promise.all([
     getChampionMap(),
     kvGetJson(env, puuidCacheKey),
     kvGetJson(env, stateKey),
+    kvGetJson(env, watchlistKvKey),
   ]);
+
+  const watchlist =
+    Array.isArray(kvWatchlistRaw) && kvWatchlistRaw.length > 0
+      ? kvWatchlistRaw.filter((s) => typeof s === "string" && s.includes("#"))
+      : parseWatchlist(env.WATCHLIST);
 
   const puuidCache = puuidCacheRaw && typeof puuidCacheRaw === "object" ? { ...puuidCacheRaw } : {};
   const prevState = prevStateRaw && typeof prevStateRaw === "object" ? prevStateRaw : {};
@@ -461,7 +467,12 @@ export async function runWatchlistCheck(env) {
 function jsonResp(obj, status = 200) {
   return new Response(JSON.stringify(obj, null, 2), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    },
   });
 }
 
@@ -486,8 +497,12 @@ export default {
     );
   },
 
-  // Manual HTTP trigger & Test Push endpoint
+  // Manual HTTP trigger, Watchlist sync (/watchlist), and Test Push endpoint
   async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return jsonResp({ ok: true }, 200);
+    }
+
     const url = new URL(request.url);
     const secret = String(env.CRON_SECRET || "").trim();
     if (secret) {
@@ -497,6 +512,25 @@ export default {
       if (q !== secret && bearer !== secret) {
         return jsonResp({ ok: false, error: "Unauthorized" }, 401);
       }
+    }
+
+    // Watchlist live sync from LoL Tracker mobile/desktop app!
+    if (url.pathname === "/watchlist") {
+      if (request.method === "POST") {
+        try {
+          const body = await request.json();
+          const rawList = Array.isArray(body?.watchlist) ? body.watchlist : [];
+          const cleaned = [...new Set(rawList.map((s) => String(s || "").trim()).filter((s) => s.includes("#")))];
+          await kvPutJson(env, "lol_watchlist_v1", cleaned);
+          return jsonResp({ ok: true, saved: true, count: cleaned.length, watchlist: cleaned });
+        } catch (err) {
+          return jsonResp({ ok: false, error: err?.message || "Invalid JSON body" }, 400);
+        }
+      }
+      const saved = await kvGetJson(env, "lol_watchlist_v1");
+      const active =
+        Array.isArray(saved) && saved.length > 0 ? saved : parseWatchlist(env.WATCHLIST);
+      return jsonResp({ ok: true, source: Array.isArray(saved) ? "kv" : "env_or_default", count: active.length, watchlist: active });
     }
 
     if (url.searchParams.get("test") === "1") {

@@ -1258,20 +1258,85 @@ function MainScreen() {
     showToast(`${theme.name} · ${nextChamp.name}`, "info");
   }, [activeChamp.key, settings, showToast, theme]);
 
-  const handleToggleWatch = useCallback((friend) => {
-    const key = (friend.label || "").trim().toLowerCase();
-    if (!key) return;
-    if (settingsRef.current.hapticsEnabled) {
-      Haptics.selectionAsync().catch(() => {});
+  const formatWatchlistForSync = useCallback((wlSet) => {
+    const prettyByLower = new Map();
+    for (const entry of nameMapRef.current.values()) {
+      if (!entry?.gameName) continue;
+      const lbl = entry.tagLine ? `${entry.gameName}#${entry.tagLine}` : entry.gameName;
+      prettyByLower.set(lbl.toLowerCase(), lbl);
     }
-    setWatchlist((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      saveWatchlist(next);
-      return next;
-    });
+    return [...wlSet]
+      .map((k) => prettyByLower.get(String(k).toLowerCase()) || k)
+      .filter((s) => s.includes("#"));
   }, []);
+
+  const syncWatchlistToWorker = useCallback(
+    async (wlSet, { url, secret, silent = true } = {}) => {
+      const baseUrl = String(url ?? settingsRef.current.notifyWorkerUrl ?? "")
+        .trim()
+        .replace(/\/+$/, "");
+      const sec = String(secret ?? settingsRef.current.notifyWorkerSecret ?? "").trim();
+      if (!baseUrl) return { ok: false, error: "Chưa nhập Worker URL" };
+      try {
+        const list = formatWatchlistForSync(wlSet);
+        const qs = sec ? `?secret=${encodeURIComponent(sec)}` : "";
+        const res = await fetch(`${baseUrl}/watchlist${qs}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ watchlist: list }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) {
+          const msg = data?.error || `HTTP ${res.status}`;
+          if (!silent) showToast(`Đồng bộ Cloudflare lỗi: ${msg}`, "warn");
+          return { ok: false, error: msg };
+        }
+        if (!silent) showToast(`Đã đồng bộ ${data.count} bạn ★ lên Cloudflare!`, "online");
+        return { ok: true, count: data.count ?? list.length };
+      } catch (err) {
+        if (!silent) showToast(err?.message || "Lỗi kết nối Cloudflare Worker", "warn");
+        return { ok: false, error: err?.message || "Network error" };
+      }
+    },
+    [formatWatchlistForSync, showToast],
+  );
+
+  const handleTestWorkerPush = useCallback(async ({ url, secret } = {}) => {
+    const baseUrl = String(url ?? settingsRef.current.notifyWorkerUrl ?? "")
+      .trim()
+      .replace(/\/+$/, "");
+    const sec = String(secret ?? settingsRef.current.notifyWorkerSecret ?? "").trim();
+    if (!baseUrl) return { ok: false, error: "Chưa nhập Worker URL" };
+    try {
+      const qs = sec ? `?secret=${encodeURIComponent(sec)}&test=1` : "?test=1";
+      const res = await fetch(`${baseUrl}/${qs}`);
+      const data = await res.json().catch(() => ({}));
+      return res.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || `HTTP ${res.status}` };
+    } catch (err) {
+      return { ok: false, error: err?.message || "Network error" };
+    }
+  }, []);
+
+  const handleToggleWatch = useCallback(
+    (friend) => {
+      const key = (friend.label || "").trim().toLowerCase();
+      if (!key) return;
+      if (settingsRef.current.hapticsEnabled) {
+        Haptics.selectionAsync().catch(() => {});
+      }
+      setWatchlist((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        saveWatchlist(next);
+        if (settingsRef.current.notifyWorkerUrl) {
+          syncWatchlistToWorker(next, { silent: true });
+        }
+        return next;
+      });
+    },
+    [syncWatchlistToWorker],
+  );
 
   const handleUpdateSettings = useCallback((patch) => {
     setSettings((prev) => {
@@ -1952,8 +2017,11 @@ function MainScreen() {
             settings={settings}
             selfAccount={selfAccount}
             isSignedIn={Boolean(tokensRef.current || selfAccount)}
+            watchlistCount={watchlist.size}
             bottomPadding={listBottomPadding}
             onUpdateSettings={handleUpdateSettings}
+            onSyncWatchlist={(opts) => syncWatchlistToWorker(watchlistRef.current, { ...opts, silent: false })}
+            onTestWorkerPush={handleTestWorkerPush}
             onLogin={handleOpenLogin}
             onLogout={handleLogout}
           />

@@ -357,14 +357,17 @@ export async function runWatchlistCheck(env) {
   const nextState = {};
   const events = [];
 
+  const UNINDEXED_QUEUES = new Set([2300, 2400, 3270]);
+
   for (const t of targets) {
     const prev = prevState[t.key] || null;
     const curr = activeMap.get(t.key) || null;
     let pendingEnd = prev?.pendingEnd || null;
+    let currNotifiedEnd = Boolean(curr && prev && prev.gameId === curr.gameId && prev.notifiedEnd);
 
-    // If friend left a previous game (either now idle OR already jumped into a brand-new gameId),
-    // queue that finished gameId for MATCH-V5 post-game notification!
-    if (prev?.gameId && (!curr || curr.gameId !== prev.gameId)) {
+    // If friend left a previous game that was NOT already early-notified via MATCH-V5,
+    // queue that finished gameId for post-game notification!
+    if (prev?.gameId && !prev.notifiedEnd && (!curr || curr.gameId !== prev.gameId)) {
       pendingEnd = {
         gameId: prev.gameId,
         queueId: prev.queueId || 0,
@@ -377,20 +380,53 @@ export async function runWatchlistCheck(env) {
       };
     }
 
-    // Try to resolve & notify pending finished match:
-    // - If MATCH-V5 returns data -> send full Win/Loss + K/D/A notification
-    // - If MATCH-V5 doesn't index the mode (e.g. ARAM Hỗn Loạn 2400) or still 404 after 2 retries ->
-    //   send a clean fallback "🏁 <Name> vừa xong trận!" notification with champion & duration!
-    if (pendingEnd?.gameId) {
-      const result = await fetchMatchResult({
-        gameId: pendingEnd.gameId,
+    // FAST-PATH (beats Riot's 3-minute Spectator delay!):
+    // While SPECTATOR-V5 still shows the game (due to 3-min spectator delay), probe MATCH-V5
+    // directly for indexed modes (Rank/Normal/ARAM 450). The moment MATCH-V5 has the result
+    // (~10-15s after Nexus explosion), fire the Win/Loss + KDA push immediately!
+    if (
+      curr &&
+      !currNotifiedEnd &&
+      curr.gameId &&
+      !UNINDEXED_QUEUES.has(Number(curr.queueId)) &&
+      prev &&
+      prev.gameId === curr.gameId
+    ) {
+      const earlyResult = await fetchMatchResult({
+        gameId: curr.gameId,
         puuid: t.puuid,
         apiKey,
         platform,
       }).catch(() => null);
+      if (earlyResult) {
+        const emoji = earlyResult.isRemake ? "⚪" : earlyResult.win ? "🏆" : "💀";
+        const outcome = earlyResult.isRemake ? "REMAKE" : earlyResult.win ? "vừa THẮNG!" : "vừa THUA";
+        const cName = earlyResult.championId > 0 ? champMap.name(earlyResult.championId) : curr.champName || "LoL";
+        const cIcon = earlyResult.championId > 0 ? champMap.iconUrl(earlyResult.championId) : curr.champIcon || null;
+        const title = `${emoji} ${t.name} ${outcome}`;
+        const body = `${cName} · ${earlyResult.kills}/${earlyResult.deaths}/${earlyResult.assists} · ${earlyResult.queueLabel} (${formatDuration(earlyResult.duration)})`;
+        const pushed = await dispatchPush(env, { title, body, icon: cIcon });
+        events.push({ type: "game_end_fast", riotId: t.riotId, title, body, pushed });
+        currNotifiedEnd = true;
+      }
+    }
 
-      const isUnindexedMode = [2300, 2400, 3270].includes(Number(pendingEnd.queueId));
-      const maxRetries = isUnindexedMode ? 0 : 2;
+    // Try to resolve & notify pending finished match:
+    // - If MATCH-V5 returns data -> send full Win/Loss + K/D/A notification
+    // - If MATCH-V5 doesn't index the mode (e.g. ARAM Hỗn Loạn 2400) or still 404 after 1 retry ->
+    //   send a clean fallback "🏁 <Name> vừa xong trận!" notification with champion & duration!
+    if (pendingEnd?.gameId) {
+      const isUnindexedMode = UNINDEXED_QUEUES.has(Number(pendingEnd.queueId));
+      const result = isUnindexedMode
+        ? null
+        : await fetchMatchResult({
+            gameId: pendingEnd.gameId,
+            puuid: t.puuid,
+            apiKey,
+            platform,
+          }).catch(() => null);
+
+      const maxRetries = isUnindexedMode ? 0 : 1;
 
       if (result) {
         const emoji = result.isRemake ? "⚪" : result.win ? "🏆" : "💀";
@@ -427,6 +463,7 @@ export async function runWatchlistCheck(env) {
         champName: curr.champName,
         champIcon: curr.champIcon,
         startedAt: curr.startedAt,
+        ...(currNotifiedEnd ? { notifiedEnd: true } : {}),
         ...(pendingEnd ? { pendingEnd } : {}),
       };
       if (!prev || prev.gameId !== curr.gameId) {

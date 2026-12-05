@@ -211,7 +211,13 @@ async function dispatchPush(env, { title, body, icon = null }) {
 
   const barkBase = String(env.BARK_URL || "").trim().replace(/\/+$/, "");
   if (barkBase) {
-    const payload = { title, body, group: "lol-tracker", sound: "minuet" };
+    const payload = {
+      title,
+      body,
+      group: "lol-tracker",
+      sound: "minuet",
+      url: "loltracker://open",
+    };
     if (icon) payload.icon = icon;
     tasks.push(
       fetch(barkBase, {

@@ -330,10 +330,12 @@ export async function runWatchlistCheck(env) {
       activeMap.set(t.key, {
         target: t,
         gameId: String(game.gameId || ""),
+        queueId: Number(game.gameQueueConfigId || 0),
         queue: queueLabel(game.gameQueueConfigId, game.gameMode),
         champId,
         champName: champId > 0 ? champMap.name(champId) : "LoL",
         champIcon: champId > 0 ? champMap.iconUrl(champId) : null,
+        startedAt: Number(game.gameStartTime || Date.now()),
       });
     }
   };
@@ -359,13 +361,20 @@ export async function runWatchlistCheck(env) {
     if (prev?.gameId && (!curr || curr.gameId !== prev.gameId)) {
       pendingEnd = {
         gameId: prev.gameId,
+        queueId: prev.queueId || 0,
         champName: prev.champName || "LoL",
+        champIcon: prev.champIcon || null,
         queue: prev.queue || "LoL",
+        startedAt: prev.startedAt || 0,
+        endedAt: Date.now(),
         retries: 0,
       };
     }
 
-    // Try to resolve & notify pending finished match (retries up to 3 Cron ticks = 3 mins if Riot indexing lags)
+    // Try to resolve & notify pending finished match:
+    // - If MATCH-V5 returns data -> send full Win/Loss + K/D/A notification
+    // - If MATCH-V5 doesn't index the mode (e.g. ARAM Hỗn Loạn 2400) or still 404 after 2 retries ->
+    //   send a clean fallback "🏁 <Name> vừa xong trận!" notification with champion & duration!
     if (pendingEnd?.gameId) {
       const result = await fetchMatchResult({
         gameId: pendingEnd.gameId,
@@ -374,19 +383,31 @@ export async function runWatchlistCheck(env) {
         platform,
       }).catch(() => null);
 
+      const isUnindexedMode = [2300, 2400, 3270].includes(Number(pendingEnd.queueId));
+      const maxRetries = isUnindexedMode ? 0 : 2;
+
       if (result) {
         const emoji = result.isRemake ? "⚪" : result.win ? "🏆" : "💀";
         const outcome = result.isRemake ? "REMAKE" : result.win ? "vừa THẮNG!" : "vừa THUA";
         const cName = result.championId > 0 ? champMap.name(result.championId) : pendingEnd.champName || "LoL";
-        const cIcon = result.championId > 0 ? champMap.iconUrl(result.championId) : null;
+        const cIcon = result.championId > 0 ? champMap.iconUrl(result.championId) : pendingEnd.champIcon || null;
         const title = `${emoji} ${t.name} ${outcome}`;
         const body = `${cName} · ${result.kills}/${result.deaths}/${result.assists} · ${result.queueLabel} (${formatDuration(result.duration)})`;
         const pushed = await dispatchPush(env, { title, body, icon: cIcon });
         events.push({ type: "game_end", riotId: t.riotId, title, body, pushed });
         pendingEnd = null;
-      } else if ((pendingEnd.retries || 0) < 3) {
+      } else if ((pendingEnd.retries || 0) < maxRetries) {
         pendingEnd = { ...pendingEnd, retries: (pendingEnd.retries || 0) + 1 };
       } else {
+        const approxSec =
+          pendingEnd.startedAt > 0
+            ? Math.max(0, Math.floor(((pendingEnd.endedAt || Date.now()) - pendingEnd.startedAt) / 1000))
+            : 0;
+        const durPart = approxSec >= 60 ? ` (~${formatDuration(approxSec)})` : "";
+        const title = `🏁 ${t.name} vừa xong trận!`;
+        const body = `${pendingEnd.queue} · ${pendingEnd.champName}${durPart}`;
+        const pushed = await dispatchPush(env, { title, body, icon: pendingEnd.champIcon || null });
+        events.push({ type: "game_end_basic", riotId: t.riotId, title, body, pushed });
         pendingEnd = null;
       }
     }
@@ -394,9 +415,12 @@ export async function runWatchlistCheck(env) {
     if (curr) {
       nextState[t.key] = {
         gameId: curr.gameId,
+        queueId: curr.queueId,
         queue: curr.queue,
         champId: curr.champId,
         champName: curr.champName,
+        champIcon: curr.champIcon,
+        startedAt: curr.startedAt,
         ...(pendingEnd ? { pendingEnd } : {}),
       };
       if (!prev || prev.gameId !== curr.gameId) {

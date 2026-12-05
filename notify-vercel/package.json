@@ -1,0 +1,12 @@
+{
+  "name": "lol-tracker-notify-vercel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --check api/check.js && node --check lib/riot.js && node --check lib/store.js && node --check lib/notify.js"
+  }
+}
